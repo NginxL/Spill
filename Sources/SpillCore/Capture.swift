@@ -1,0 +1,60 @@
+import AppKit
+import CoreGraphics
+
+/// Pictures of status item windows, including ones that are off-screen or under the notch.
+///
+/// `CGWindowListCreateImageFromArray` reads a window's own backing store, so it works for windows
+/// nobody can see. It is marked obsoleted in the macOS 15 SDK but still exported, so it is looked up
+/// at run time; SkyLight's twin is the fallback (Thaw found ScreenCaptureKit returns transparent
+/// images for these windows on macOS 15, thaw-app/Thaw#1704). Needs Screen Recording.
+public enum Capture {
+    private typealias CreateImageFn = @convention(c) (CGRect, CFArray, CGWindowImageOption) -> Unmanaged<CGImage>?
+
+    private static let createImage: CreateImageFn? = {
+        let candidates: [(String, String)] = [
+            ("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", "CGWindowListCreateImageFromArray"),
+            ("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", "SLWindowListCreateImageFromArray"),
+        ]
+        for (path, symbol) in candidates {
+            if let h = dlopen(path, RTLD_NOW), let sym = dlsym(h, symbol) {
+                return unsafeBitCast(sym, to: CreateImageFn.self)
+            }
+        }
+        return nil
+    }()
+
+    public static func image(windowID: CGWindowID) -> CGImage? {
+        guard let fn = createImage else { return nil }
+        let ptr = UnsafeMutablePointer<UnsafeRawPointer?>.allocate(capacity: 1)
+        defer { ptr.deallocate() }
+        ptr[0] = UnsafeRawPointer(bitPattern: UInt(windowID))
+        guard let array = CFArrayCreate(kCFAllocatorDefault, ptr, 1, nil) else { return nil }
+        guard let image = fn(.null, array, [.boundsIgnoreFraming, .bestResolution])?.takeRetainedValue() else { return nil }
+        return isFullyTransparent(image) ? nil : image
+    }
+
+    /// RGBA8 premultiplied pixels of an image (downsampled to at most 64 pt wide for speed).
+    public static func pixels(_ image: CGImage) -> [UInt8] {
+        let w = min(image.width, 64), h = max(1, image.height * w / max(image.width, 1))
+        var buf = [UInt8](repeating: 0, count: w * h * 4)
+        let ok: Bool = buf.withUnsafeMutableBytes { raw in
+            guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        return ok ? buf : []
+    }
+
+    public static func isFullyTransparent(_ image: CGImage) -> Bool {
+        Geometry.meanOpaqueLuminance(rgba: pixels(image)) == nil
+    }
+
+    /// Whether the captured icons are mostly light (drawn for a dark menu bar).
+    public static func iconsAreLight(_ images: [CGImage]) -> Bool? {
+        let values = images.compactMap { Geometry.meanOpaqueLuminance(rgba: pixels($0)) }
+        guard !values.isEmpty else { return nil }
+        return values.reduce(0, +) / Double(values.count) > 0.5
+    }
+}
