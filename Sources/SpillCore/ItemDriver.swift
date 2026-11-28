@@ -293,6 +293,7 @@ public final class ItemDriver {
                 finished = true
                 tap?.invalidate()
                 self?.liveTaps.removeAll { $0 === tap }
+                tap = nil // break the tap -> handler -> finish -> tap cycle
                 cont.resume()
             }
             tap = EventTap(options: .listenOnly, location: .session, types: [event.type]) { _, _, e in
@@ -323,6 +324,8 @@ public final class ItemDriver {
                 tap1?.invalidate()
                 tap2?.invalidate()
                 self?.liveTaps.removeAll { $0 === tap1 || $0 === tap2 }
+                tap1 = nil
+                tap2 = nil
                 cont.resume()
             }
             tap1 = EventTap(options: .defaultTap, location: .pid(pid), types: [marker.type]) { tap, _, e in
