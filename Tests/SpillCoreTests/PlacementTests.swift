@@ -18,6 +18,17 @@ final class PlacementTests: XCTestCase {
         XCTAssertNotEqual(wifi.key, bt.key)
     }
 
+    func testSystemItemsOfOneOwnerDoNotShareAKey() {
+        let siri = item(1, "SystemUIServer", bundle: "com.apple.systemuiserver", name: "Siri", state: .visible)
+        let unlabeled = item(2, "SystemUIServer", bundle: "com.apple.systemuiserver", name: nil, state: .visible)
+        let other = item(3, "SystemUIServer", bundle: "com.apple.systemuiserver", name: "Time Machine", state: .visible)
+        XCTAssertEqual(Set([siri.key, unlabeled.key, other.key]).count, 3)
+        // an app's own live label never enters the key
+        let a = item(4, "Macs Fan Control", bundle: "x", name: "Macs Fan Control – 75°C", state: .visible)
+        let b = item(5, "Macs Fan Control", bundle: "x", name: "Macs Fan Control – 60°C", state: .visible)
+        XCTAssertEqual(a.key, b.key)
+    }
+
     func testShortNameUsesTheItemForSystemOwnersAndTheAppOtherwise() {
         XCTAssertEqual(item(1, "Control Center", name: "Wi‑Fi, connected, 3 bars", state: .visible).shortName, "Wi‑Fi")
         XCTAssertEqual(item(2, "SystemUIServer", name: "Siri", state: .visible).shortName, "Siri")

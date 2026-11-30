@@ -72,26 +72,54 @@ enum PanelStyle: Equatable {
     case island(notchWidth: CGFloat, barHeight: CGFloat)
 }
 
-/// Catches left and right clicks on a tile (SwiftUI has no right-click action).
+/// Catches clicks on a tile (SwiftUI has no right-click action) and drags of it: the tile follows the pointer,
+/// and letting go in the menu bar puts the item back there.
 struct ClickCatcher: NSViewRepresentable {
     var onClick: (CGMouseButton) -> Void
+    var onDrag: (CGSize) -> Void = { _ in }
+    var onRelease: (NSPoint) -> Void = { _ in }
 
-    func makeNSView(context: Context) -> NSView { View(onClick: onClick) }
-    func updateNSView(_ view: NSView, context: Context) { (view as? View)?.onClick = onClick }
+    func makeNSView(context: Context) -> NSView { View(owner: self) }
+    func updateNSView(_ view: NSView, context: Context) { (view as? View)?.owner = self }
 
     final class View: NSView {
-        var onClick: (CGMouseButton) -> Void
-        init(onClick: @escaping (CGMouseButton) -> Void) {
-            self.onClick = onClick
+        var owner: ClickCatcher
+        private var start: NSPoint?
+        private var dragged = false
+        init(owner: ClickCatcher) {
+            self.owner = owner
             super.init(frame: .zero)
         }
         required init?(coder: NSCoder) { fatalError() }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-        override func mouseUp(with event: NSEvent) {
-            guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
-            onClick(event.modifierFlags.contains(.control) ? .right : .left)
+        override func mouseDown(with event: NSEvent) {
+            start = NSEvent.mouseLocation
+            dragged = false
         }
-        override func rightMouseUp(with event: NSEvent) { onClick(.right) }
+        override func mouseDragged(with event: NSEvent) {
+            guard let start else { return }
+            let p = NSEvent.mouseLocation
+            if hypot(p.x - start.x, p.y - start.y) > 6 { dragged = true }
+            if dragged { owner.onDrag(CGSize(width: p.x - start.x, height: start.y - p.y)) }
+        }
+        override func mouseUp(with event: NSEvent) {
+            defer { start = nil; dragged = false }
+            if dragged {
+                owner.onRelease(NSEvent.mouseLocation)
+                return
+            }
+            guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+            owner.onClick(event.modifierFlags.contains(.control) ? .right : .left)
+        }
+        override func rightMouseUp(with event: NSEvent) { owner.onClick(.right) }
+    }
+}
+
+/// True when `p` is in a menu bar (the band at the top of a screen).
+func isInMenuBar(_ p: NSPoint) -> Bool {
+    NSScreen.screens.contains { s in
+        let bar = max(s.frame.maxY - s.visibleFrame.maxY, s.safeAreaInsets.top, 24)
+        return p.x >= s.frame.minX && p.x <= s.frame.maxX && p.y >= s.frame.maxY - bar - 6 && p.y <= s.frame.maxY + 1
     }
 }
 
@@ -116,7 +144,9 @@ struct ItemImage: View {
 struct TileView: View {
     var entry: Entry
     var onClick: (CGMouseButton) -> Void
+    var onDragOut: () -> Void = {}
     @State private var hover = false
+    @State private var offset = CGSize.zero
 
     var body: some View {
         VStack(spacing: 5) {
@@ -135,7 +165,16 @@ struct TileView: View {
         .overlay(alignment: .bottom) {
             Circle().fill(Color.seal).frame(width: 3, height: 3).opacity(hover ? 1 : 0).offset(y: 5)
         }
-        .overlay(ClickCatcher(onClick: onClick))
+        .scaleEffect(offset == .zero ? 1 : 1.12)
+        .offset(offset)
+        .zIndex(offset == .zero ? 0 : 1)
+        .overlay(ClickCatcher(onClick: onClick, onDrag: { offset = $0 }, onRelease: { p in
+            if isInMenuBar(p) {
+                onDragOut()
+            } else {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { offset = .zero }
+            }
+        }).offset(offset))
         .onHover { hover = $0 }
         .help(entry.item.displayName)
         .accessibilityElement(children: .ignore)
@@ -149,15 +188,18 @@ struct PanelView: View {
     @ObservedObject var library: Library
     var style: PanelStyle
     var pick: (MenuBarItem, CGMouseButton) -> Void
+    var dragOut: (MenuBarItem) -> Void
     var openSettings: () -> Void
     var fix: (Library.Note.Action) -> Void
     @State private var appeared: Bool
 
     init(library: Library, style: PanelStyle, animated: Bool = true, pick: @escaping (MenuBarItem, CGMouseButton) -> Void,
+         dragOut: @escaping (MenuBarItem) -> Void = { _ in },
          openSettings: @escaping () -> Void, fix: @escaping (Library.Note.Action) -> Void) {
         self.library = library
         self.style = style
         self.pick = pick
+        self.dragOut = dragOut
         self.openSettings = openSettings
         self.fix = fix
         _appeared = State(initialValue: !animated)
@@ -237,7 +279,7 @@ struct PanelView: View {
         let content = LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.tileWidth), spacing: 4), count: Self.columns),
                                 alignment: .leading, spacing: 4) {
             ForEach(tucked) { entry in
-                TileView(entry: entry) { button in pick(entry.item, button) }
+                TileView(entry: entry, onClick: { button in pick(entry.item, button) }, onDragOut: { dragOut(entry.item) })
             }
         }
         if rows > 4 {
@@ -275,7 +317,7 @@ final class PanelWindow: NSPanel {
     /// otherwise a popover whose arrow points at `anchorX`.
     @MainActor
     func show(library: Library, anchorX: CGFloat?, notch: CGRect?, on screen: NSScreen,
-              pick: @escaping (MenuBarItem, CGMouseButton) -> Void,
+              pick: @escaping (MenuBarItem, CGMouseButton) -> Void, dragOut: @escaping (MenuBarItem) -> Void,
               openSettings: @escaping () -> Void, fix: @escaping (Library.Note.Action) -> Void) {
         let margin: CGFloat = 8
         let width = PanelView.width
@@ -295,7 +337,7 @@ final class PanelWindow: NSPanel {
             top = screen.frame.maxY - menuBarHeight + 2
         }
         x = min(max(x, screen.frame.minX + margin), screen.frame.maxX - margin - width)
-        let view = NSHostingView(rootView: PanelView(library: library, style: style, pick: pick, openSettings: openSettings, fix: fix))
+        let view = NSHostingView(rootView: PanelView(library: library, style: style, pick: pick, dragOut: dragOut, openSettings: openSettings, fix: fix))
         let size = view.fittingSize
         contentView = view
         setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)

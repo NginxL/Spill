@@ -92,7 +92,9 @@ enum CLI {
                     let library = args.contains("--demo") ? Library.demo() : Library()
                     if !args.contains("--demo") { library.refresh() }
                     let url = URL(fileURLWithPath: args[1])
-                    if args.contains("--settings") {
+                    if args.contains("--mouth") {
+                        try Renderer.mouth(island: args.contains("--island"), swallowed: args.contains("--swallowed"), to: url)
+                    } else if args.contains("--settings") {
                         let height = args.firstIndex(of: "--height").flatMap { args.indices.contains($0 + 1) ? Double(args[$0 + 1]) : nil }
                         try Renderer.settings(library: library, page: page, dark: dark, height: height.map { CGFloat($0) } ?? 580, to: url)
                     } else {

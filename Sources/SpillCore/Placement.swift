@@ -13,14 +13,23 @@ public enum Placement: String, Codable, CaseIterable, Sendable, Identifiable {
 }
 
 extension MenuBarItem {
-    /// An identity that survives relaunches (window IDs do not): the owning app plus the item's
-    /// accessibility identifier when it has one. Labels are not used, they carry live values ("75.7°C").
-    public var key: String { "\(bundleID ?? app)#\(identifier ?? "")" }
+    /// macOS's own owners: their items carry static labels ("Siri", "Wi‑Fi"), unlike apps whose label shows live values.
+    static let systemOwners: Set<String> = ["Control Center", "SystemUIServer", "TextInputMenuAgent"]
+
+    /// An identity that survives relaunches (window IDs do not): the owning app plus the item's accessibility
+    /// identifier when it has one. For macOS's own items without an identifier the static label is used, so that
+    /// two items of one owner ("Siri" and the unlabeled one) are never mistaken for each other. Labels of other apps
+    /// are not used, they carry live values ("75.7°C").
+    public var key: String {
+        let base = bundleID ?? app
+        if let identifier { return "\(base)#\(identifier)" }
+        if Self.systemOwners.contains(app), let name, !name.isEmpty { return "\(base)#~\(shortName)" }
+        return "\(base)#"
+    }
 
     /// A short name for tiles and rows: the app, or for macOS's own items the item ("Wi‑Fi", "Battery").
     public var shortName: String {
-        let system: Set<String> = ["Control Center", "SystemUIServer", "TextInputMenuAgent"]
-        if system.contains(app), let name, !name.isEmpty {
+        if Self.systemOwners.contains(app), let name, !name.isEmpty {
             let first = name.split(whereSeparator: { $0 == "," || $0 == "–" }).first.map { $0.trimmingCharacters(in: .whitespaces) }
             if let first, !first.isEmpty { return first }
         }
@@ -120,7 +129,7 @@ public enum Arrangement {
     }
 
     public static func panelHint(count: Int) -> String {
-        count == 0 ? "Everything fits in your menu bar." : "Click one to open it."
+        count == 0 ? "Everything fits in your menu bar." : "Click one to open it. Drag it up to put it back."
     }
 
     /// "You have 12 menu bar items. Eight are in the menu bar, three are in Spill, one is hidden."

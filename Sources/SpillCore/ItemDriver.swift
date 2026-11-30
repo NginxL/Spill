@@ -211,6 +211,13 @@ public final class ItemDriver {
         return true
     }
 
+    private func dividerIsSafeQuietly(iconWindowID: CGWindowID?, tucked: Set<CGWindowID>) -> Bool {
+        let saved = log
+        log = { _ in }
+        defer { log = saved }
+        return dividerIsSafe(iconWindowID: iconWindowID, tucked: tucked)
+    }
+
     /// Moves the divider to the left edge of the visible items (it must be open). Returns whether it is now safe to close.
     public func placeDivider(iconWindowID: CGWindowID?, tucked: Set<CGWindowID> = []) async -> Bool {
         guard AXIsProcessTrusted(), !busy, let divider, divider.isOpen, let did = divider.windowID,
@@ -222,8 +229,6 @@ public final class ItemDriver {
         var anchors: [(id: CGWindowID, minX: CGFloat)] = visible.map { ($0.windowID, $0.frame.minX) }
         if let iconWindowID, let i = Self.frame(of: iconWindowID) { anchors.append((iconWindowID, i.minX)) }
         guard let leftmost = anchors.min(by: { $0.minX < $1.minX }) else { return false }
-        let me = MenuBarItem(windowID: did, pid: ProcessInfo.processInfo.processIdentifier, app: "Spill", frame: f,
-                             isOnScreen: f.maxX > 0, state: .visible)
         let iconF = iconWindowID.flatMap { Self.frame(of: $0) }
         log("divider \(Int(f.minX))-\(Int(f.maxX)), icon \(iconF.map { "\(Int($0.minX))-\(Int($0.maxX))" } ?? "?"), leftmost \(leftmost.id) at \(Int(leftmost.minX))")
         // The icon must end up right of the divider. If the divider is on the icon's right, move the icon over it.
@@ -240,7 +245,9 @@ public final class ItemDriver {
             log("placing the divider left of \(leftmostNow)")
             _ = await move(me2, to: .leftOf(leftmostNow))
         }
-        return dividerIsSafe(iconWindowID: iconWindowID, tucked: tucked)
+        // The window list catches up with a move a little later; give it a moment before judging.
+        return await waitUntil({ dividerIsSafeQuietly(iconWindowID: iconWindowID, tucked: tucked) }, timeout: .milliseconds(900))
+            || dividerIsSafe(iconWindowID: iconWindowID, tucked: tucked)
     }
 
     private func leftmostAnchor(iconWindowID: CGWindowID?, tucked: Set<CGWindowID>) -> CGWindowID? {

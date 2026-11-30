@@ -13,6 +13,14 @@ enum Renderer {
         try write(view, size: nil, dark: scheme, padding: 24, to: url)
     }
 
+    /// The drop zone, fully open: under the icon (`island` false) or out of the notch.
+    static func mouth(island: Bool, swallowed: Bool, to url: URL) throws {
+        let state = MouthState()
+        state.open = true
+        state.swallowed = swallowed
+        try write(MouthView(state: state, notch: island ? (200, 32) : nil), size: nil, dark: island, padding: 24, to: url)
+    }
+
     static func settings(library: Library, page: SettingsPage, dark: Bool?, height: CGFloat = 580, to url: URL) throws {
         let view = SettingsView(library: library, actions: SettingsActions(change: { _, _ in }, allowAccessibility: {}, allowScreenRecording: {}), page: page)
         try write(view, size: CGSize(width: 760, height: height), dark: dark ?? false, padding: 0, to: url)

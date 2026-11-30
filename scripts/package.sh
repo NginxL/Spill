@@ -20,7 +20,7 @@ ZIP="dist/Spill-$VERSION.zip"
 
 scripts/build-app.sh
 if [ "${NOTARIZE:-0}" = "1" ]; then
-  codesign -dv "$APP" 2>&1 | grep -q "Developer ID Application" || { echo "error: notarizing needs a Developer ID signature" >&2; exit 1; }
+  codesign -dvv "$APP" 2>&1 | grep -q "Developer ID Application" || { echo "error: notarizing needs a Developer ID signature" >&2; exit 1; }
   mkdir -p dist
   ditto -c -k --norsrc --keepParent "$APP" dist/Spill-notarize.zip
   xcrun notarytool submit dist/Spill-notarize.zip --keychain-profile "$PROFILE" --wait

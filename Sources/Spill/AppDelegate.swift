@@ -45,12 +45,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Command-drag a menu bar item onto Spill's icon to put it in Spill.
         dragWatcher = DragWatcher(
-            iconFrame: { [weak self] in self?.statusItem.button?.window?.frame },
+            dropZones: { [weak self] in
+                guard let self, let f = self.statusItem.button?.window?.frame else { return [] }
+                // The icon with room either side (the neighbours slide aside while an item is dragged), the hint
+                // under it, and the panel if it is open.
+                var zones = [NSRect(x: f.minX - 70, y: f.minY - 12, width: f.width + 100, height: f.height + 24)]
+                if self.hint.isVisible { zones.append(self.hint.frame) }
+                if self.panel.isVisible { zones.append(self.panel.frame) }
+                return zones
+            },
             onHint: { [weak self] on in
                 guard let self else { return }
-                if on, let frame = self.statusItem.button?.window?.frame { self.hint.show(under: frame) } else { self.hint.orderOut(nil) }
+                if on, let frame = self.statusItem.button?.window?.frame {
+                    let screen = NSScreen.screens.first { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }
+                    var notch: CGRect?
+                    if let screen, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
+                        notch = Geometry.notchRect(screenFrame: screen.frame, topLeft: l, topRight: r, safeTop: screen.safeAreaInsets.top)
+                    }
+                    self.hint.open(under: frame, notch: notch)
+                } else {
+                    self.hint.close(swallowed: false)
+                }
             },
-            onDrop: { [weak self] id in self?.dropped(id) })
+            onDrop: { [weak self] id in
+                self?.hint.close(swallowed: true)
+                self?.dropped(id)
+            })
 
         let dnc = DistributedNotificationCenter.default()
         dnc.addObserver(forName: CLI.showNote, object: nil, queue: .main) { [weak self] _ in
@@ -233,6 +253,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let anchorX = anchor.screen == screen ? anchor.anchorX : nil
         panel.show(library: library, anchorX: anchorX, notch: notch, on: screen,
                    pick: { [weak self] item, button in self?.pick(item, button: button) },
+                   dragOut: { [weak self] item in
+                       guard let self else { return }
+                       self.dismiss()
+                       guard let entry = self.library.entries.first(where: { $0.id == item.windowID }) else { return }
+                       self.change(entry, to: .menuBar)
+                   },
                    openSettings: { [weak self] in self?.dismiss(); self?.openSettings() },
                    fix: { [weak self] action in self?.fix(action) })
     }
