@@ -181,7 +181,7 @@ public final class ItemDriver {
         guard let display = menuBarDisplay(items: items, displays: displays) else { return false }
         let visible = items.filter { $0.state == .visible && !$0.isImmovable }
             .filter { Geometry.display(for: $0.frame, in: [display]) != nil }
-        let shown = Geometry.state(frame: iconFrame, isOnScreen: true, displays: displays) == .visible
+        let shown = Geometry.state(frame: iconFrame, isOnScreen: Self.isOnScreen(iconWindowID), displays: displays) == .visible
         if shown, visible.allSatisfy({ iconFrame.maxX <= $0.frame.minX + 1 }) { return true }
         let limit = Geometry.leftLimit(on: display, appMenuMaxX: Enumerator.appMenuMaxX())
         guard let target = Geometry.insertionTarget(forWidth: iconFrame.width, items: items, on: display, limit: limit) else {
@@ -206,7 +206,7 @@ public final class ItemDriver {
         }
         if let iconWindowID, let i = Self.frame(of: iconWindowID) {
             if f.maxX > i.minX + 1 { log("divider is right of the icon"); return false }
-            if Geometry.state(frame: i, isOnScreen: true, displays: displays) != .visible { log("icon is not visible"); return false }
+            if Geometry.state(frame: i, isOnScreen: Self.isOnScreen(iconWindowID), displays: displays) != .visible { log("icon is not visible"); return false }
         }
         return true
     }
@@ -299,8 +299,10 @@ public final class ItemDriver {
         // (an app that opens its main window on click) does not: the item goes back as soon as it is clicked.
         let menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
         let open = Self.onScreenWindows().contains { w in
-            guard !t.baseline.contains(w.windowID), w.layer != Geometry.statusLayer else { return false }
+            guard !t.baseline.contains(w.windowID) else { return false }
             if w.layer == menuLevel { return true }
+            // Popovers of menu bar apps sit at the status window level, like the items, but are taller than the bar.
+            if w.layer == Geometry.statusLayer { return w.frame.height > 60 }
             return w.pid == t.pid && w.frame.minY <= 60 && w.frame.width <= 700 && w.frame.height <= 900
         }
         let now = Date()
@@ -329,6 +331,11 @@ public final class ItemDriver {
             visible.filter { Geometry.display(for: $0.frame, in: [a]) != nil }.count <
                 visible.filter { Geometry.display(for: $0.frame, in: [b]) != nil }.count
         }
+    }
+
+    /// Whether a status window is really drawn (not hidden behind the app menus or pushed off screen).
+    static func isOnScreen(_ windowID: CGWindowID) -> Bool {
+        Enumerator.windows().first { $0.windowID == windowID }?.isOnScreen ?? false
     }
 
     public static func frame(of windowID: CGWindowID) -> CGRect? {

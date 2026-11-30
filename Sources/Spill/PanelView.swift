@@ -316,6 +316,8 @@ final class PanelWindow: NSPanel {
     func hide() {
         guard isVisible, !closing else { return }
         closing = true
+        // From now on clicks go through to whatever is under it (an item being brought into view right here).
+        ignoresMouseEvents = true
         withAnimation(.easeIn(duration: 0.16)) { motion.shown = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
             guard let self, self.closing else { return }
@@ -351,6 +353,7 @@ final class PanelWindow: NSPanel {
               close: @escaping () -> Void,
               openSettings: @escaping () -> Void, fix: @escaping (Library.Note.Action) -> Void) {
         closing = false
+        ignoresMouseEvents = false
         motion.shown = false
         let margin: CGFloat = 8
         let width = PanelView.width

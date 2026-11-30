@@ -266,14 +266,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         library.refreshInBackground()
     }
 
-    /// Whether the icon is drawn (not under the notch, not off the screen).
+    /// Whether the icon is drawn: not under the notch, not pushed off the screen, not hidden behind the app menus.
     private func iconIsVisible() -> Bool {
-        iconAnchor().anchorX != nil
+        guard let id = iconWindowID, let w = Enumerator.windows().first(where: { $0.windowID == id }) else { return false }
+        return Geometry.state(frame: w.frame, isOnScreen: w.isOnScreen, displays: Enumerator.displays()) == .visible
     }
 
     /// The icon's centre x in screen coordinates and its screen, if the icon is in view.
     private func iconAnchor() -> (anchorX: CGFloat?, screen: NSScreen?) {
-        guard let window = statusItem.button?.window, window.isVisible else { return (nil, nil) }
+        guard let window = statusItem.button?.window, window.isVisible, iconIsVisible() else { return (nil, nil) }
         let frame = window.frame
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }) else {
             return (nil, nil)
@@ -342,8 +343,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func pick(_ item: MenuBarItem, button: CGMouseButton) {
         dismiss()
         Task { @MainActor in
-            // The panel retracts while the item is brought into view, so the jump is hidden behind it.
-            try? await Task.sleep(for: .milliseconds(90))
+            // The panel retracts while the item is brought into view; the click goes out only once it has left
+            // the screen (on a notched display the island covers the spot where the item appears).
+            for _ in 0..<30 where self.panel.isVisible { try? await Task.sleep(for: .milliseconds(20)) }
             let outcome = await ItemDriver.shared.activate(windowID: item.windowID, button: button)
             NSLog("Spill: %@ -> %@", item.displayName, outcome.rawValue)
             if outcome == .needsAccessibility { self.openAccessibilitySettings() }
