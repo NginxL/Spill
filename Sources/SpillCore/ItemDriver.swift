@@ -20,7 +20,7 @@ public protocol DividerControl: AnyObject {
 /// normal place, and moved back once its menu or popover has closed.
 ///
 /// All synthetic events carry the target window's ID, so they reach the item wherever the pointer is;
-/// the pointer is hidden during the few milliseconds the events take and put back where it was.
+/// the pointer is put back where it was right after (it is never hidden: a hidden pointer can stay hidden).
 /// Requires Accessibility.
 @MainActor
 public final class ItemDriver {
@@ -331,29 +331,6 @@ public final class ItemDriver {
         }
     }
 
-    /// `CGCursorIsVisible` is marked unavailable in the SDK but still exported; looked up at run time.
-    private static let cursorVisibleFn: (@convention(c) () -> Int32)? = {
-        guard let h = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_NOW),
-              let sym = dlsym(h, "CGCursorIsVisible") else { return nil }
-        return unsafeBitCast(sym, to: (@convention(c) () -> Int32).self)
-    }()
-
-    static func cursorIsVisible() -> Bool { cursorVisibleFn.map { $0() != 0 } ?? true }
-
-    /// Shows the pointer again after it was hidden for synthetic events, and makes sure it really is visible:
-    /// hide and show are counted, and a show that does not take leaves the user without a pointer.
-    static func showCursor() {
-        CGDisplayShowCursor(CGMainDisplayID())
-        var tries = 0
-        while !cursorIsVisible(), tries < 6 {
-            CGDisplayShowCursor(CGMainDisplayID())
-            tries += 1
-        }
-        // Nudge the pointer by nothing so the window server redraws it at once.
-        if let p = CGEvent(source: nil)?.location { CGWarpMouseCursorPosition(p) }
-        CGAssociateMouseAndMouseCursorPosition(1)
-    }
-
     public static func frame(of windowID: CGWindowID) -> CGRect? {
         if let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], windowID) as? [[String: Any]],
            let entry = list.first(where: { ($0[kCGWindowNumber as String] as? Int) == Int(windowID) }),
@@ -393,10 +370,8 @@ public final class ItemDriver {
         Self.permitAllEvents()
 
         let cursor = CGEvent(source: nil)?.location
-        CGDisplayHideCursor(CGMainDisplayID())
         defer {
             if let cursor { CGWarpMouseCursorPosition(cursor) }
-            Self.showCursor()
         }
 
         for attempt in 1...4 {
@@ -454,11 +429,9 @@ public final class ItemDriver {
         else { return }
 
         let cursor = CGEvent(source: nil)?.location
-        CGDisplayHideCursor(CGMainDisplayID())
         await postAndWait(down)
         await postAndWait(up)
         if let cursor { CGWarpMouseCursorPosition(cursor) }
-        Self.showCursor()
     }
 
     // MARK: - Events
