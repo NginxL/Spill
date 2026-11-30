@@ -95,7 +95,7 @@ spill list [--json]                  # 所有菜单栏图标：窗口 id、应�
 spill show                           # 打开面板
 spill settings                       # 打开设置
 spill click <id|name> [--right]      # 像点击一样打开某个图标的菜单
-spill place <id|name> menubar|spill|hidden   # 选择图标放在哪里
+spill place <id|name> menubar|spill|hidden [--before <id|name>]   # 选择图标放在哪里
 spill doctor [--json]                # 权限，以及是否有其他菜单栏管理工具在运行
 spill render out.png [--panel|--settings] [--page items|general|about] [--light|--dark] [--demo]
 ```

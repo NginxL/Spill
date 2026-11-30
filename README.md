@@ -95,7 +95,7 @@ spill list [--json]                  # every menu bar item: window id, app, name
 spill show                           # open the panel
 spill settings                       # open Settings
 spill click <id|name> [--right]      # open an item's menu as if you had clicked it
-spill place <id|name> menubar|spill|hidden   # choose where an item lives
+spill place <id|name> menubar|spill|hidden [--before <id|name>]   # choose where an item lives
 spill doctor [--json]                # permissions and other bar managers
 spill render out.png [--panel|--settings] [--page items|general|about] [--light|--dark] [--demo]
 ```

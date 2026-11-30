@@ -9,7 +9,7 @@ enum Renderer {
     static func panel(library: Library, dark: Bool?, island: Bool = false, to url: URL) throws {
         let scheme = island ? true : (dark ?? false)
         let style: PanelStyle = island ? .island(notchWidth: 200, barHeight: 32) : .popover(arrowX: PanelView.width - 60)
-        let view = PanelView(library: library, style: style, animated: false, pick: { _, _ in }, openSettings: {}, fix: { _ in })
+        let view = PanelView(library: library, style: style, pick: { _, _ in }, openSettings: {}, fix: { _ in })
         try write(view, size: nil, dark: scheme, padding: 24, to: url)
     }
 

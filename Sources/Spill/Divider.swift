@@ -28,3 +28,26 @@ final class Divider: DividerControl {
 
     func remove() { NSStatusBar.system.removeStatusItem(item) }
 }
+
+/// A black shape over the top of the main display where a MacBook's camera housing would be. Only drawn with
+/// `debugFakeNotch`, so the notch behaviour can be tried, and seen, on an external display.
+final class FakeNotchWindow: NSWindow {
+    init(notch: NSRect) {
+        super.init(contentRect: notch, styleMask: [.borderless], backing: .buffered, defer: false)
+        level = .statusBar
+        backgroundColor = .clear
+        isOpaque = false
+        ignoresMouseEvents = true
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        let view = NSView(frame: NSRect(origin: .zero, size: notch.size))
+        view.wantsLayer = true
+        view.layer?.backgroundColor = NSColor.black.cgColor
+        view.layer?.cornerRadius = 9
+        view.layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        contentView = view
+        setFrame(notch, display: true)
+        orderFrontRegardless()
+    }
+
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}

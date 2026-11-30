@@ -17,8 +17,9 @@ enum CLI {
       spill settings               open the settings window
       spill click <id|name> [--right]
                                    open an item's menu as if clicked in the menu bar
-      spill place <id|name> menubar|spill|hidden
-                                   choose where an item lives (the app moves it)
+      spill place <id|name> menubar|spill|hidden [--before <id|name>]
+                                   choose where an item lives (the app moves it); --before puts it
+                                   back in the menu bar just left of that item
       spill doctor [--json]        permissions and conflicts
       spill render <out.png> [--panel|--settings] [--page items|general|about] [--light|--dark] [--island] [--demo]
                                    draw the panel or the settings window (--demo: generic sample items) into an image (nothing appears on screen)
@@ -68,7 +69,17 @@ enum CLI {
                 return 1
             }
             if match.isImmovable { fputs("\(match.displayName) is kept in the menu bar by macOS\n", stderr); return 1 }
-            post(placeNote, ["windowID": String(match.windowID), "placement": placement.rawValue])
+            var info = ["windowID": String(match.windowID), "placement": placement.rawValue]
+            if let i = args.firstIndex(of: "--before"), args.indices.contains(i + 1) {
+                let q = args[i + 1]
+                guard let next = items.first(where: { String($0.windowID) == q })
+                    ?? items.first(where: { $0.displayName.localizedCaseInsensitiveContains(q) }) else {
+                    fputs("no menu bar item matches \"\(q)\"\n", stderr)
+                    return 1
+                }
+                info["before"] = String(next.windowID)
+            }
+            post(placeNote, info)
             print("asked Spill to put \(match.displayName) in \(placement == .menuBar ? "the menu bar" : placement.rawValue)")
             return 0
         case "click":

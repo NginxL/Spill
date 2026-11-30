@@ -94,7 +94,8 @@ final class HintWindow: NSPanel {
         let top = notch?.maxY ?? icon.minY + 2
         state.open = false
         state.swallowed = false
-        contentView = NSHostingView(rootView: MouthView(state: state, notch: notch.map { ($0.width, $0.height) }))
+        let menuBar = NSScreen.screens.first { notch.map($0.frame.intersects) ?? false }.map { $0.frame.maxY - $0.visibleFrame.maxY } ?? 0
+        contentView = NSHostingView(rootView: MouthView(state: state, notch: notch.map { ($0.width, max($0.height, menuBar)) }))
         setFrame(NSRect(x: x, y: top - height, width: width, height: height), display: true)
         orderFrontRegardless()
         DispatchQueue.main.async { withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) { self.state.open = true } }

@@ -14,6 +14,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var dragWatcher: DragWatcher?
     private let hint = HintWindow()
     private let autosaveName = "SpillItem"
+    private var checkTimer: Timer?
+    private var pendingCheck: DispatchWorkItem?
+    private var checking = false
+    private var lastVisibleKeys: Set<String> = []
+    private var lastRestoreFailure: Date?
+    private var fakeNotch: FakeNotchWindow?
 
     func applicationDidFinishLaunching(_ note: Notification) {
         // Earlier builds pinned the icon at the far right; now it is put in the last slot before the notch at every launch.
@@ -51,18 +57,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // under it, and the panel if it is open.
                 var zones = [NSRect(x: f.minX - 70, y: f.minY - 12, width: f.width + 100, height: f.height + 24)]
                 if self.hint.isVisible { zones.append(self.hint.frame) }
-                if self.panel.isVisible { zones.append(self.panel.frame) }
+                if self.panel.isOpen { zones.append(self.panel.frame) }
                 return zones
             },
             onHint: { [weak self] on in
                 guard let self else { return }
                 if on, let frame = self.statusItem.button?.window?.frame {
                     let screen = NSScreen.screens.first { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }
-                    var notch: CGRect?
-                    if let screen, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
-                        notch = Geometry.notchRect(screenFrame: screen.frame, topLeft: l, topRight: r, safeTop: screen.safeAreaInsets.top)
-                    }
-                    self.hint.open(under: frame, notch: notch)
+                    self.hint.open(under: frame, notch: screen?.spillNotch)
                 } else {
                     self.hint.close(swallowed: false)
                 }
@@ -82,10 +84,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dnc.addObserver(forName: CLI.placeNote, object: nil, queue: .main) { [weak self] note in
             let id = (note.userInfo?["windowID"] as? String).flatMap(UInt32.init)
             let placement = (note.userInfo?["placement"] as? String).flatMap(Placement.init(rawValue:))
+            let before = (note.userInfo?["before"] as? String).flatMap(UInt32.init)
             Task { @MainActor in
                 guard let self, let id, let placement else { return }
                 self.library.refresh()
                 guard let entry = self.library.entries.first(where: { $0.id == id }) else { return }
+                if let before, let next = self.library.entries.first(where: { $0.id == before }) {
+                    self.library.store.setAnchor(next.item, for: entry.item)
+                }
                 self.change(entry, to: placement)
             }
         }
@@ -102,6 +108,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             try? await Task.sleep(for: .milliseconds(1200))
             await self.placeIconIfNeeded()
             await self.restoreTucked()
+            self.lastVisibleKeys = Set(Enumerator.items().filter { $0.state == .visible }.map(\.key))
+        }
+
+        // Things that rearrange the menu bar behind Spill's back: displays coming and going (lid, monitor),
+        // waking up, apps starting and quitting. Each one gets a look a moment later, and a slow timer catches the rest.
+        let nc = NotificationCenter.default
+        nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.scheduleCheck(after: 1.5) }
+        }
+        let wnc = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.didLaunchApplicationNotification,
+                     NSWorkspace.didTerminateApplicationNotification, NSWorkspace.screensDidWakeNotification] {
+            wnc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.scheduleCheck(after: 2.5) }
+            }
+        }
+        checkTimer = Timer.scheduledTimer(withTimeInterval: 8, repeats: true) { [weak self] _ in
+            Task { @MainActor in await self?.healthCheck() }
+        }
+        if UserDefaults.standard.bool(forKey: "debugFakeNotch"), let screen = NSScreen.screens.first, let notch = screen.spillNotch {
+            fakeNotch = FakeNotchWindow(notch: notch)
         }
 
         if CommandLine.arguments.contains("--show") { show() }
@@ -180,11 +207,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let toTuck = library.entries.filter { $0.item.state == .visible && !$0.item.isImmovable && (stored[$0.item.key] ?? .menuBar) != .menuBar }
         guard await prepareDivider() else {
             NSLog("Spill: could not place the divider; items stay where they are")
+            lastRestoreFailure = Date()
             return
         }
         for entry in toTuck { _ = await ItemDriver.shared.tuck(windowID: entry.id) }
-        _ = await closeDividerSafely()
+        if await closeDividerSafely() { lastRestoreFailure = nil } else { lastRestoreFailure = Date() }
         library.refresh()
+    }
+
+    // MARK: - Keeping things right
+
+    private func scheduleCheck(after seconds: Double) {
+        pendingCheck?.cancel()
+        let work = DispatchWorkItem { [weak self] in Task { @MainActor in await self?.healthCheck() } }
+        pendingCheck = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+
+    /// Puts things right after the menu bar changed: the icon back in view, items the user keeps in the menu
+    /// bar back out from behind the divider (an app that restarts gets its item put at the far left, which is
+    /// behind the divider), and items the user tucked tucked again (an app that restarts shows its item anew).
+    private func healthCheck() async {
+        guard AXIsProcessTrusted(), !checking, library.moving.isEmpty, !ItemDriver.shared.hasTemporarilyShownItem,
+              NSEvent.pressedMouseButtons == 0, !panel.isOpen else { return }
+        checking = true
+        defer { checking = false }
+
+        if !iconIsVisible() {
+            NSLog("Spill: the icon is out of view; putting it back next to the notch")
+            await placeIconIfNeeded()
+        }
+
+        let stored = library.store.all
+        let items = Enumerator.items()
+        // Right after a space or display switch the window list can briefly report nothing on screen; skip that moment.
+        guard items.contains(where: { $0.state == .visible }) else { return }
+        if let divider, !divider.isOpen, let did = divider.windowID, let df = ItemDriver.frame(of: did) {
+            // Behind the divider but meant for the menu bar, and in the menu bar last time we looked: an app restarted.
+            let strays = items.filter { item in
+                item.frame.maxX <= df.minX + 1 && (stored[item.key] ?? .menuBar) == .menuBar && lastVisibleKeys.contains(item.key)
+            }
+            for item in strays {
+                NSLog("Spill: %@ came back behind the divider; returning it to the menu bar", item.displayName)
+                _ = await ItemDriver.shared.untuck(windowID: item.windowID)
+            }
+        }
+
+        // Meant to be tucked but in view (its app restarted, or a display change brought it back).
+        let loose = items.contains { $0.state == .visible && !$0.isImmovable && (stored[$0.key] ?? .menuBar) != .menuBar }
+        let backedOff = lastRestoreFailure.map { Date().timeIntervalSince($0) < 20 } ?? false
+        if loose, !backedOff {
+            NSLog("Spill: an item meant to be tucked is in view; tucking it again")
+            checking = false
+            await restoreTucked()
+            checking = true
+        }
+        lastVisibleKeys = Set(Enumerator.items().filter { $0.state == .visible }.map(\.key))
+        library.refreshInBackground()
     }
 
     /// Whether the icon is drawn (not under the notch, not off the screen).
@@ -199,8 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }) else {
             return (nil, nil)
         }
-        if let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea,
-           let notch = Geometry.notchRect(screenFrame: screen.frame, topLeft: l, topRight: r, safeTop: screen.safeAreaInsets.top),
+        if let notch = screen.spillNotch,
            notch.insetBy(dx: -2, dy: 0).intersects(CGRect(x: frame.minX, y: notch.minY, width: frame.width, height: notch.height)) {
             return (nil, screen)
         }
@@ -220,36 +298,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func globalClick(_ event: NSEvent) {
         let p = NSEvent.mouseLocation
-        if panel.isVisible {
+        if panel.isOpen {
             if !panel.frame.contains(p) { dismiss() }
             return
         }
         guard UserDefaults.standard.object(forKey: "clickNotch") as? Bool ?? true, event.type == .leftMouseDown else { return }
         for screen in NSScreen.screens {
-            guard
-                let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea,
-                let notch = Geometry.notchRect(screenFrame: screen.frame, topLeft: l, topRight: r, safeTop: screen.safeAreaInsets.top)
-            else { continue }
+            guard let notch = screen.spillNotch else { continue }
             if notch.insetBy(dx: -2, dy: -2).contains(p) { show(on: screen); return }
         }
     }
 
-    func toggle() { panel.isVisible ? dismiss() : show() }
+    func toggle() { panel.isOpen ? dismiss() : show() }
 
-    func dismiss() { panel.orderOut(nil) }
+    func dismiss() { panel.hide() }
 
     func show(on preferred: NSScreen? = nil) {
-        library.refresh()
+        // Open at once with what was read last time; the fresh read lands a moment later.
+        if library.entries.isEmpty { library.refresh() } else { library.refreshInBackground() }
         let anchor = iconAnchor()
         let screen = preferred ?? anchor.screen
             ?? NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
         guard let screen else { return }
         // A notched display gets the island that grows out of the notch; any other display gets the popover
         // under Spill's icon (an external monitor whose menu bar overflowed).
-        var notch: CGRect?
-        if let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
-            notch = Geometry.notchRect(screenFrame: screen.frame, topLeft: l, topRight: r, safeTop: screen.safeAreaInsets.top)
-        }
+        let notch = screen.spillNotch
         let anchorX = anchor.screen == screen ? anchor.anchorX : nil
         panel.show(library: library, anchorX: anchorX, notch: notch, on: screen,
                    pick: { [weak self] item, button in self?.pick(item, button: button) },
@@ -259,6 +332,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                        guard let entry = self.library.entries.first(where: { $0.id == item.windowID }) else { return }
                        self.change(entry, to: .menuBar)
                    },
+                   close: { [weak self] in self?.dismiss() },
                    openSettings: { [weak self] in self?.dismiss(); self?.openSettings() },
                    fix: { [weak self] action in self?.fix(action) })
     }
@@ -268,8 +342,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func pick(_ item: MenuBarItem, button: CGMouseButton) {
         dismiss()
         Task { @MainActor in
-            // Let the panel leave the screen before events are sent.
-            try? await Task.sleep(for: .milliseconds(60))
+            // The panel retracts while the item is brought into view, so the jump is hidden behind it.
+            try? await Task.sleep(for: .milliseconds(90))
             let outcome = await ItemDriver.shared.activate(windowID: item.windowID, button: button)
             NSLog("Spill: %@ -> %@", item.displayName, outcome.rawValue)
             if outcome == .needsAccessibility { self.openAccessibilitySettings() }

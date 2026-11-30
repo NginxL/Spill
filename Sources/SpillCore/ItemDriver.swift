@@ -327,7 +327,7 @@ public final class ItemDriver {
         }
     }
 
-    static func frame(of windowID: CGWindowID) -> CGRect? {
+    public static func frame(of windowID: CGWindowID) -> CGRect? {
         if let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], windowID) as? [[String: Any]],
            let entry = list.first(where: { ($0[kCGWindowNumber as String] as? Int) == Int(windowID) }),
            let dict = entry[kCGWindowBounds as String] as? NSDictionary,

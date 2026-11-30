@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SpillCore
 import SwiftUI
 
@@ -189,20 +190,22 @@ struct PanelView: View {
     var style: PanelStyle
     var pick: (MenuBarItem, CGMouseButton) -> Void
     var dragOut: (MenuBarItem) -> Void
+    var close: () -> Void
     var openSettings: () -> Void
     var fix: (Library.Note.Action) -> Void
-    @State private var appeared: Bool
+    @ObservedObject var motion: PanelMotion
 
-    init(library: Library, style: PanelStyle, animated: Bool = true, pick: @escaping (MenuBarItem, CGMouseButton) -> Void,
-         dragOut: @escaping (MenuBarItem) -> Void = { _ in },
-         openSettings: @escaping () -> Void, fix: @escaping (Library.Note.Action) -> Void) {
+    init(library: Library, style: PanelStyle, motion: PanelMotion = PanelMotion(shown: true),
+         pick: @escaping (MenuBarItem, CGMouseButton) -> Void, dragOut: @escaping (MenuBarItem) -> Void = { _ in },
+         close: @escaping () -> Void = {}, openSettings: @escaping () -> Void, fix: @escaping (Library.Note.Action) -> Void) {
         self.library = library
         self.style = style
+        self.motion = motion
         self.pick = pick
         self.dragOut = dragOut
+        self.close = close
         self.openSettings = openSettings
         self.fix = fix
-        _appeared = State(initialValue: !animated)
     }
 
     private var isIsland: Bool { if case .island = style { return true } else { return false } }
@@ -245,11 +248,14 @@ struct PanelView: View {
         .frame(width: Self.width)
         .background(background)
         .environment(\.colorScheme, isIsland ? .dark : colorScheme)
-        .scaleEffect(x: appeared || !isIsland ? 1 : 0.55, y: appeared || !isIsland ? 1 : 0.25, anchor: .top)
-        .opacity(appeared || !isIsland ? 1 : 0)
-        .onAppear {
-            guard isIsland, !appeared else { return }
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) { appeared = true }
+        // The island grows out of the notch and shrinks back into it; the popover unfolds from its arrow.
+        .scaleEffect(x: motion.shown ? 1 : (isIsland ? 0.5 : 0.94), y: motion.shown ? 1 : (isIsland ? 0.08 : 0.9), anchor: .top)
+        .opacity(motion.shown ? 1 : 0)
+        .overlay(alignment: .top) {
+            // The neck sits over the notch: clicking the notch again closes the island.
+            if case .island(let notch, let bar) = style {
+                Color.clear.frame(width: notch, height: bar).contentShape(Rectangle()).onTapGesture(perform: close)
+            }
         }
     }
 
@@ -290,9 +296,33 @@ struct PanelView: View {
     }
 }
 
+/// Drives the panel's open and close animation.
+final class PanelMotion: ObservableObject {
+    @Published var shown: Bool
+    init(shown: Bool) { self.shown = shown }
+}
+
 /// The floating window that holds the panel.
 final class PanelWindow: NSPanel {
     var onDismiss: (() -> Void)?
+    private var watch: AnyCancellable?
+    private let motion = PanelMotion(shown: false)
+    private var closing = false
+
+    /// Shown and not on its way out.
+    var isOpen: Bool { isVisible && !closing }
+
+    @MainActor
+    func hide() {
+        guard isVisible, !closing else { return }
+        closing = true
+        withAnimation(.easeIn(duration: 0.16)) { motion.shown = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
+            guard let self, self.closing else { return }
+            self.orderOut(nil)
+            self.closing = false
+        }
+    }
 
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -318,7 +348,10 @@ final class PanelWindow: NSPanel {
     @MainActor
     func show(library: Library, anchorX: CGFloat?, notch: CGRect?, on screen: NSScreen,
               pick: @escaping (MenuBarItem, CGMouseButton) -> Void, dragOut: @escaping (MenuBarItem) -> Void,
+              close: @escaping () -> Void,
               openSettings: @escaping () -> Void, fix: @escaping (Library.Note.Action) -> Void) {
+        closing = false
+        motion.shown = false
         let margin: CGFloat = 8
         let width = PanelView.width
         appearance = notch == nil ? nil : NSAppearance(named: .darkAqua)
@@ -326,7 +359,9 @@ final class PanelWindow: NSPanel {
         var x: CGFloat
         let top: CGFloat
         if let notch {
-            style = .island(notchWidth: notch.width, barHeight: notch.height)
+            // The menu bar can be a few points taller than the camera housing: the body starts below the menu bar.
+            let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
+            style = .island(notchWidth: notch.width, barHeight: max(notch.height, menuBar))
             x = notch.midX - width / 2
             top = screen.frame.maxY
         } else {
@@ -337,17 +372,26 @@ final class PanelWindow: NSPanel {
             top = screen.frame.maxY - menuBarHeight + 2
         }
         x = min(max(x, screen.frame.minX + margin), screen.frame.maxX - margin - width)
-        let view = NSHostingView(rootView: PanelView(library: library, style: style, pick: pick, dragOut: dragOut, openSettings: openSettings, fix: fix))
+        let view = NSHostingView(rootView: PanelView(library: library, style: style, motion: motion, pick: pick, dragOut: dragOut, close: close,
+                                                 openSettings: openSettings, fix: fix))
         let size = view.fittingSize
         contentView = view
         setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
+        // A fresh read can add or drop tiles: keep the top edge where it is and follow the new height.
+        watch = library.objectWillChange.receive(on: RunLoop.main).sink { [weak self, weak view] _ in
+            DispatchQueue.main.async {
+                guard let self, let view, self.isVisible else { return }
+                let h = view.fittingSize.height
+                guard abs(h - self.frame.height) > 0.5 else { return }
+                self.setFrame(NSRect(x: self.frame.minX, y: self.frame.maxY - h, width: self.frame.width, height: h), display: true, animate: true)
+            }
+        }
         invalidateShadow()
-        alphaValue = 0
+        alphaValue = 1
         orderFrontRegardless()
         makeKey()
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.12
-            animator().alphaValue = 1
+        DispatchQueue.main.async { [motion] in
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) { motion.shown = true }
         }
     }
 }

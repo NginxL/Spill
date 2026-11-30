@@ -20,8 +20,7 @@ public enum Enumerator {
         guard let primary = screens.first else { return [] }
         let primaryHeight = primary.frame.height
         return screens.map { s in
-            let notchAK = Geometry.notchRect(screenFrame: s.frame, topLeft: s.auxiliaryTopLeftArea,
-                                             topRight: s.auxiliaryTopRightArea, safeTop: s.safeAreaInsets.top)
+            let notchAK = s.spillNotch
             let menuBarHeight = max(s.frame.maxY - s.visibleFrame.maxY, s.safeAreaInsets.top, 24)
             return DisplayGeometry(
                 frame: Geometry.cgRect(fromAppKit: s.frame, primaryHeight: primaryHeight),
@@ -54,8 +53,9 @@ public enum Enumerator {
 
     /// All status items, sorted left to right. `withLabels` adds accessibility names (costs one AX
     /// round trip per owning app, with a short timeout so a hung app cannot stall us).
-    public static func items(withLabels: Bool = true) -> [MenuBarItem] {
-        let displays = displays()
+    /// `displays` lets a caller off the main thread pass in what it read on the main thread (NSScreen is main-thread only).
+    public static func items(withLabels: Bool = true, displays given: [DisplayGeometry]? = nil) -> [MenuBarItem] {
+        let displays = given ?? displays()
         let ownPID = ProcessInfo.processInfo.processIdentifier
         let records = windows().filter { Geometry.isStatusItem($0, ownPID: ownPID) }
         var labels: [pid_t: [AXExtra]] = [:]
@@ -106,10 +106,11 @@ public enum Enumerator {
         return Array(Set(names)).sorted()
     }
 
-    public static func snapshot() -> Snapshot {
-        Snapshot(
-            displays: displays(),
-            items: items(),
+    public static func snapshot(displays given: [DisplayGeometry]? = nil) -> Snapshot {
+        let displays = given ?? displays()
+        return Snapshot(
+            displays: displays,
+            items: items(displays: displays),
             permissions: .init(accessibility: AXIsProcessTrusted(), screenRecording: CGPreflightScreenCaptureAccess()),
             otherBarManagers: otherBarManagers()
         )
@@ -174,5 +175,21 @@ public enum AXExtras {
     public static func press(_ item: MenuBarItem) -> Bool {
         guard let el = extras(pid: item.pid).first(where: { matches($0.frame, item.frame) })?.element else { return false }
         return AXUIElementPerformAction(el, kAXPressAction as CFString) == .success
+    }
+}
+
+extension NSScreen {
+    /// The camera housing in AppKit coordinates, or nil. `defaults write com.entropinia.spill debugFakeNotch -bool YES`
+    /// pretends the main display has one (as wide as a 14" MacBook's, as tall as the menu bar), so the notch
+    /// behaviour can be tried on a display without one.
+    public var spillNotch: CGRect? {
+        if let real = Geometry.notchRect(screenFrame: frame, topLeft: auxiliaryTopLeftArea, topRight: auxiliaryTopRightArea,
+                                         safeTop: safeAreaInsets.top) {
+            return real
+        }
+        guard UserDefaults.standard.bool(forKey: "debugFakeNotch"), self == NSScreen.screens.first else { return nil }
+        let height = max(frame.maxY - visibleFrame.maxY, 24)
+        let width: CGFloat = 186
+        return CGRect(x: frame.midX - width / 2, y: frame.maxY - height, width: width, height: height)
     }
 }

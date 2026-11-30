@@ -25,15 +25,41 @@ final class Library: ObservableObject {
     init(store: PlacementStore = PlacementStore()) { self.store = store }
 
     func refresh(snapshot snap: Snapshot = Enumerator.snapshot()) {
-        entries = snap.items.map { item in
+        apply(snap, Self.pictures(for: snap))
+    }
+
+    private var refreshing = false
+
+    /// Reads the menu bar off the main thread (accessibility labels and pictures take about half a second) and
+    /// updates when done, so the panel can open at once with what was read last time.
+    func refreshInBackground() {
+        guard !refreshing else { return }
+        refreshing = true
+        let displays = Enumerator.displays()
+        Task.detached(priority: .userInitiated) {
+            let snap = Enumerator.snapshot(displays: displays)
+            let pictures = Self.pictures(for: snap)
+            await MainActor.run {
+                self.apply(snap, pictures)
+                self.refreshing = false
+            }
+        }
+    }
+
+    nonisolated private static func pictures(for snap: Snapshot) -> [Entry] {
+        snap.items.map { item in
             if snap.permissions.screenRecording, let cg = Capture.image(windowID: item.windowID) {
                 let image = NSImage(cgImage: cg, size: item.frame.size)
                 // A silhouette is redrawn in ink, so it reads on light and dark paper; coloured icons stay as they are.
                 image.isTemplate = Capture.isMonochrome(cg)
                 return Entry(item: item, image: image, isCapture: true)
             }
-            return Entry(item: item, image: Self.fallbackImage(for: item), isCapture: false)
+            return Entry(item: item, image: fallbackImage(for: item), isCapture: false)
         }
+    }
+
+    private func apply(_ snap: Snapshot, _ pictures: [Entry]) {
+        entries = pictures
         stored = store.all
         permissions = snap.permissions
         otherManagers = snap.otherBarManagers
@@ -105,7 +131,7 @@ final class Library: ObservableObject {
         stored = store.all
     }
 
-    static func fallbackImage(for item: MenuBarItem) -> NSImage {
+    nonisolated static func fallbackImage(for item: MenuBarItem) -> NSImage {
         let icon = NSRunningApplication(processIdentifier: item.pid)?.icon
             ?? NSImage(systemSymbolName: "app", accessibilityDescription: nil) ?? NSImage()
         let size = NSSize(width: 26, height: 22)
