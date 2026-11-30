@@ -50,3 +50,7 @@ Spill is licensed under the [GPL-3.0](LICENSE). By contributing you agree that y
 ## Questions
 
 Open an issue on GitHub, or write to song@entropinia.com.
+
+## Releasing
+
+`scripts/package.sh` builds `dist/Spill-<version>.zip`, signed with a Developer ID certificate, and writes its sha256 into `Casks/spill.rb`. `NOTARIZE=1 scripts/package.sh` also notarizes it with Apple and staples the ticket; for that, create a `notarytool` keychain profile once (`xcrun notarytool store-credentials Spill-notary`). Attach the zip to a GitHub release, then copy the cask to the tap repo. Bump the version in `Resources/Info.plist` first.
