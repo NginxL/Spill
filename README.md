@@ -94,6 +94,7 @@ ln -sf /Applications/Spill.app/Contents/MacOS/Spill ~/.local/bin/spill
 spill list [--json]                  # every menu bar item: window id, app, name, frame, state
 spill show                           # open the panel
 spill settings                       # open Settings
+spill login on|off|status            # open Spill at login
 spill click <id|name> [--right]      # open an item's menu as if you had clicked it
 spill place <id|name> menubar|spill|hidden [--before <id|name>]   # choose where an item lives
 spill doctor [--json]                # permissions and other bar managers

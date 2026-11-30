@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SpillCore
 
 /// `spill list|show|click|doctor`. The same binary is the app; with no command it runs the menu bar app.
@@ -15,6 +16,7 @@ enum CLI {
       spill list [--json]          list all menu bar items and where they are
       spill show                   open the Spill panel (starts the app if needed)
       spill settings               open the settings window
+      spill login on|off|status    open Spill at login
       spill click <id|name> [--right]
                                    open an item's menu as if clicked in the menu bar
       spill place <id|name> menubar|spill|hidden [--before <id|name>]
@@ -55,6 +57,21 @@ enum CLI {
             return 0
         case "settings":
             post(settingsNote, [:])
+            return 0
+        case "login":
+            // spill login on|off|status: start Spill when you log in (the same switch as Settings > General).
+            let service = SMAppService.mainApp
+            do {
+                switch args.dropFirst().first {
+                case "on": try service.register()
+                case "off": try service.unregister()
+                default: break
+                }
+            } catch {
+                fputs("could not change it: \(error.localizedDescription) (Spill must be in /Applications)\n", stderr)
+                return 1
+            }
+            print(service.status == .enabled ? "Spill opens at login" : "Spill does not open at login")
             return 0
         case "place":
             guard args.count >= 3, let placement = Placement(rawValue: args[2] == "menubar" ? "menuBar" : args[2]) else {
