@@ -295,9 +295,13 @@ public final class ItemDriver {
     private func checkInterface() async {
         guard var t = tempShown, !busy else { return }
         if NSEvent.pressedMouseButtons != 0 { return }
+        // Only a menu or a popover hanging from the menu bar keeps the item in view. A regular app window
+        // (an app that opens its main window on click) does not: the item goes back as soon as it is clicked.
+        let menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
         let open = Self.onScreenWindows().contains { w in
-            !t.baseline.contains(w.windowID) && w.layer != Geometry.statusLayer &&
-                (w.pid == t.pid || w.layer == Int(CGWindowLevelForKey(.popUpMenuWindow)))
+            guard !t.baseline.contains(w.windowID), w.layer != Geometry.statusLayer else { return false }
+            if w.layer == menuLevel { return true }
+            return w.pid == t.pid && w.frame.minY <= 60 && w.frame.width <= 700 && w.frame.height <= 900
         }
         let now = Date()
         if open {
@@ -308,7 +312,7 @@ public final class ItemDriver {
         }
         tempShown = t
         let closedLongEnough = t.closedSince.map { now.timeIntervalSince($0) > 0.5 } ?? false
-        let neverOpened = !t.sawInterface && now.timeIntervalSince(t.shownAt) > 6
+        let neverOpened = !t.sawInterface && now.timeIntervalSince(t.shownAt) > 2
         let tooLong = now.timeIntervalSince(t.shownAt) > 600
         if closedLongEnough || neverOpened || tooLong {
             busy = true
@@ -325,6 +329,29 @@ public final class ItemDriver {
             visible.filter { Geometry.display(for: $0.frame, in: [a]) != nil }.count <
                 visible.filter { Geometry.display(for: $0.frame, in: [b]) != nil }.count
         }
+    }
+
+    /// `CGCursorIsVisible` is marked unavailable in the SDK but still exported; looked up at run time.
+    private static let cursorVisibleFn: (@convention(c) () -> Int32)? = {
+        guard let h = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_NOW),
+              let sym = dlsym(h, "CGCursorIsVisible") else { return nil }
+        return unsafeBitCast(sym, to: (@convention(c) () -> Int32).self)
+    }()
+
+    static func cursorIsVisible() -> Bool { cursorVisibleFn.map { $0() != 0 } ?? true }
+
+    /// Shows the pointer again after it was hidden for synthetic events, and makes sure it really is visible:
+    /// hide and show are counted, and a show that does not take leaves the user without a pointer.
+    static func showCursor() {
+        CGDisplayShowCursor(CGMainDisplayID())
+        var tries = 0
+        while !cursorIsVisible(), tries < 6 {
+            CGDisplayShowCursor(CGMainDisplayID())
+            tries += 1
+        }
+        // Nudge the pointer by nothing so the window server redraws it at once.
+        if let p = CGEvent(source: nil)?.location { CGWarpMouseCursorPosition(p) }
+        CGAssociateMouseAndMouseCursorPosition(1)
     }
 
     public static func frame(of windowID: CGWindowID) -> CGRect? {
@@ -369,7 +396,7 @@ public final class ItemDriver {
         CGDisplayHideCursor(CGMainDisplayID())
         defer {
             if let cursor { CGWarpMouseCursorPosition(cursor) }
-            CGDisplayShowCursor(CGMainDisplayID())
+            Self.showCursor()
         }
 
         for attempt in 1...4 {
@@ -431,7 +458,7 @@ public final class ItemDriver {
         await postAndWait(down)
         await postAndWait(up)
         if let cursor { CGWarpMouseCursorPosition(cursor) }
-        CGDisplayShowCursor(CGMainDisplayID())
+        Self.showCursor()
     }
 
     // MARK: - Events
