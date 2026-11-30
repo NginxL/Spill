@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pendingCheck: DispatchWorkItem?
     private var checking = false
     private var lastVisibleKeys: Set<String> = []
+    private var lastSignature = ""
     private var lastRestoreFailure: Date?
     private var fakeNotch: FakeNotchWindow?
 
@@ -238,8 +239,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await placeIconIfNeeded()
         }
 
+        // Cheap look first (window list only, a few ms): nothing moved since last time means nothing to do.
+        let displays = Enumerator.displays()
+        let quick = Enumerator.items(withLabels: false, displays: displays)
+        let signature = quick.map { "\($0.windowID):\($0.state.rawValue)" }.sorted().joined(separator: ",")
+        if signature == lastSignature { return }
+
         let stored = library.store.all
-        let items = Enumerator.items()
+        // The full read asks every app for its labels (about half a second): off the main thread.
+        let items = await Task.detached(priority: .utility) { Enumerator.items(displays: displays) }.value
         // Right after a space or display switch the window list can briefly report nothing on screen; skip that moment.
         guard items.contains(where: { $0.state == .visible }) else { return }
         if let divider, !divider.isOpen, let did = divider.windowID, let df = ItemDriver.frame(of: did) {
@@ -262,7 +270,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await restoreTucked()
             checking = true
         }
-        lastVisibleKeys = Set(Enumerator.items().filter { $0.state == .visible }.map(\.key))
+        let after = await Task.detached(priority: .utility) { Enumerator.items(displays: displays) }.value
+        lastVisibleKeys = Set(after.filter { $0.state == .visible }.map(\.key))
+        lastSignature = after.map { "\($0.windowID):\($0.state.rawValue)" }.sorted().joined(separator: ",")
         library.refreshInBackground()
     }
 
