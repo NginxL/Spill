@@ -81,19 +81,19 @@ final class GeometryTests: XCTestCase {
     func testInsertionTargetLandsRightOfNotch() throws {
         let all = items()
         let limit = Geometry.leftLimit(on: display, appMenuMaxX: 540) // app menus end left of the notch
-        XCTAssertEqual(limit, 832)
+        XCTAssertEqual(limit, 863, "macOS leaves the first few points right of the notch undrawn")
         let keel = try XCTUnwrap(all.first { $0.windowID == 91 })
         let target = try XCTUnwrap(Geometry.insertionTarget(forWidth: keel.frame.width, items: all, on: display, limit: limit, excluding: 91))
-        // ChatGPT at 879: 879 - 34 = 845 >= 832, so Keel drops in left of ChatGPT and is fully visible.
-        XCTAssertEqual(target.windowID, 183)
-        XCTAssertGreaterThanOrEqual(target.frame.minX - keel.frame.width, display.notch!.maxX)
+        // ChatGPT at 879: 879 - 34 = 845 sits in the dead zone (GlobalProtect at 843 is undrawn in this very recording).
+        XCTAssertEqual(target.windowID, 187)
+        XCTAssertGreaterThanOrEqual(target.frame.minX - keel.frame.width, limit)
     }
 
     func testWideItemSkipsToFurtherTarget() throws {
         let all = items()
         let fan = try XCTUnwrap(all.first { $0.windowID == 163 }) // 78 pt wide
-        let target = try XCTUnwrap(Geometry.insertionTarget(forWidth: fan.frame.width, items: all, on: display, limit: 832, excluding: 163))
-        XCTAssertEqual(target.windowID, 187, "879 - 78 < 832, so the next item (917) is used")
+        let target = try XCTUnwrap(Geometry.insertionTarget(forWidth: fan.frame.width, items: all, on: display, limit: 863, excluding: 163))
+        XCTAssertEqual(target.windowID, 114, "879 - 78 and 917 - 78 land in the dead zone, so WeChat (989) is used")
     }
 
     func testLongAppMenusPushTheLimitRight() {
@@ -150,6 +150,16 @@ final class GeometryTests: XCTestCase {
         XCTAssertNil(Geometry.meanOpaqueLuminance(rgba: [0, 0, 0, 0, 0, 0, 0, 0]))
         XCTAssertEqual(Geometry.meanOpaqueLuminance(rgba: [255, 255, 255, 255, 0, 0, 0, 0])!, 1, accuracy: 0.001)
         XCTAssertEqual(Geometry.meanOpaqueLuminance(rgba: [0, 0, 0, 255])!, 0, accuracy: 0.001)
+    }
+
+    func testIdleRecordingIndicatorIsNotAnItem() {
+        let records = [
+            w(80, 845, 34, on: false, owner: "Keel"),            // undrawn, right of the notch, overlapping nothing
+            w(170, 869, 48, on: false, owner: "Control Center"), // the indicator while off, over Spill and EuDic
+            w(2905, 879, 38, on: true, owner: "Spill"),
+            w(233, 917, 34, on: true, owner: "EuDic"),
+        ]
+        XCTAssertEqual(Geometry.withoutGhosts(records).map(\.windowID), [80, 2905, 233])
     }
 }
 

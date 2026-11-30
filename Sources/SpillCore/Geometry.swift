@@ -18,6 +18,15 @@ public enum Geometry {
         return true
     }
 
+    /// Drops status windows that are kept but not drawn on top of drawn ones: macOS's recording indicator keeps
+    /// its window in the row while it is off, overlapping the items there. It is no place to move anything to.
+    public static func withoutGhosts(_ records: [WindowRecord]) -> [WindowRecord] {
+        let drawn = records.filter(\.isOnScreen)
+        return records.filter { r in
+            r.isOnScreen || !drawn.contains { horizontalOverlap($0.frame, r.frame) > 4 && abs($0.frame.minY - r.frame.minY) < 2 }
+        }
+    }
+
     /// The display whose menu bar row the frame sits in, if any.
     public static func display(for frame: CGRect, in displays: [DisplayGeometry]) -> DisplayGeometry? {
         displays.first { d in
@@ -43,13 +52,17 @@ public enum Geometry {
         max(0, min(a.maxX, b.maxX) - max(a.minX, b.minX))
     }
 
-    /// Left edge of the free stretch of menu bar on the display: right of the notch, or right of the
+    /// macOS does not draw a status item that starts within about this many points right of the notch: measured on
+    /// a 14" MacBook Pro, an item at notch + 17 pt stays undrawn (window off screen) while one at notch + 35 pt shows.
+    public static let notchDeadZone: CGFloat = 35
+
+    /// Left edge of the free stretch of menu bar on the display: right of the notch's dead zone, or right of the
     /// app menus on a display without one.
     public static func leftLimit(on display: DisplayGeometry, appMenuMaxX: CGFloat?) -> CGFloat {
-        var limit = display.frame.minX
-        if let notch = display.notch { limit = max(limit, notch.maxX) }
-        if let appMenuMaxX { limit = max(limit, appMenuMaxX) }
-        return limit + 4
+        var limit = display.frame.minX + 4
+        if let notch = display.notch { limit = max(limit, notch.maxX + notchDeadZone) }
+        if let appMenuMaxX { limit = max(limit, appMenuMaxX + 4) }
+        return limit
     }
 
     /// Picks the visible item to drop `width` points of item just left of, so that the dropped item lands

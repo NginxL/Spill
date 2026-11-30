@@ -234,6 +234,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         checking = true
         defer { checking = false }
 
+        // Spill's own picture taking turns on macOS's recording indicator for a few seconds, which shoves the
+        // items next to the notch about; wait for it to go rather than chase it.
+        if let shot = Library.lastCapture, Date().timeIntervalSince(shot) < 20 { return }
+
         if !iconIsVisible() {
             NSLog("Spill: the icon is out of view; putting it back next to the notch")
             await placeIconIfNeeded()

@@ -57,7 +57,7 @@ public enum Enumerator {
     public static func items(withLabels: Bool = true, displays given: [DisplayGeometry]? = nil) -> [MenuBarItem] {
         let displays = given ?? displays()
         let ownPID = ProcessInfo.processInfo.processIdentifier
-        let records = windows().filter { Geometry.isStatusItem($0, ownPID: ownPID) }
+        let records = Geometry.withoutGhosts(windows().filter { Geometry.isStatusItem($0, ownPID: ownPID) })
         var labels: [pid_t: [AXExtra]] = [:]
         if withLabels, AXIsProcessTrusted() {
             for pid in Set(records.map(\.pid)) { labels[pid] = AXExtras.extras(pid: pid) }

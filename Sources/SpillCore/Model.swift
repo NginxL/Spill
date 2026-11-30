@@ -87,6 +87,17 @@ public struct MenuBarItem: Codable, Equatable, Sendable, Identifiable {
     public var isImmovable: Bool {
         guard let identifier else { return false }
         return identifier == "com.apple.menuextra.clock" || identifier == "com.apple.menuextra.controlcenter"
+            || isRecordingIndicator
+    }
+
+    /// macOS's "Microphone / Screen Recording is in use" item: it comes and goes on its own, so it is never a
+    /// place to put anything next to and never something to tuck.
+    public var isRecordingIndicator: Bool { identifier == "com.apple.menuextra.audiovideo" }
+
+    /// The recording indicator while it is off: Control Center keeps its window around, off screen and with no
+    /// accessibility element, so it has neither label nor identifier. Only meaningful on a read with labels.
+    public var isIdleIndicator: Bool {
+        bundleID == "com.apple.controlcenter" && identifier == nil && (name ?? "").isEmpty && !isOnScreen
     }
 }
 

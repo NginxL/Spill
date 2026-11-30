@@ -29,6 +29,13 @@ final class DragWatcher {
 
     private func handle(_ type: NSEvent.EventType, command: Bool) {
         let p = NSEvent.mouseLocation
+        // Spill's own moves are Command-drags too; they are not the user's.
+        if Date().timeIntervalSince(ItemDriver.shared.lastSyntheticEvent) < 0.4 {
+            if hinted { onHint(false) }
+            dragging = nil
+            hinted = false
+            return
+        }
         switch type {
         case .leftMouseDown:
             dragging = nil

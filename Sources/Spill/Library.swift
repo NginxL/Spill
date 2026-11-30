@@ -46,16 +46,23 @@ final class Library: ObservableObject {
         }
     }
 
+    /// Pictures already taken, by window and width. Any capture of another app's window turns on macOS's
+    /// "Screen Recording is in use" indicator for several seconds, and that indicator takes a slot right of the
+    /// notch, pushing the items there behind it. So each item is captured once, and again only when its width
+    /// changes or the picture is old.
+    nonisolated private static let cache = PictureCache()
+    /// When Spill last captured anything; the menu bar jiggles for a few seconds after that.
+    nonisolated static var lastCapture: Date? { cache.lastCapture }
+
     nonisolated private static func pictures(for snap: Snapshot) -> [Entry] {
-        snap.items.map { item in
-            if snap.permissions.screenRecording, let cg = Capture.image(windowID: item.windowID) {
-                let image = NSImage(cgImage: cg, size: item.frame.size)
-                // A silhouette is redrawn in ink, so it reads on light and dark paper; coloured icons stay as they are.
-                image.isTemplate = Capture.isMonochrome(cg)
+        let entries = snap.items.filter { !$0.isIdleIndicator && !$0.isRecordingIndicator }.map { item in
+            if snap.permissions.screenRecording, let image = cache.image(for: item) {
                 return Entry(item: item, image: image, isCapture: true)
             }
             return Entry(item: item, image: fallbackImage(for: item), isCapture: false)
         }
+        cache.prune(keeping: Set(snap.items.map(\.windowID)))
+        return entries
     }
 
     private func apply(_ snap: Snapshot, _ pictures: [Entry]) {
@@ -139,5 +146,44 @@ final class Library: ObservableObject {
             icon.draw(in: NSRect(x: (rect.width - 18) / 2, y: (rect.height - 18) / 2, width: 18, height: 18))
             return true
         }
+    }
+}
+
+/// Captured item pictures, shared by the main thread and background reads.
+final class PictureCache: @unchecked Sendable {
+    private struct Shot { var image: NSImage?; var width: Int; var taken: Date }
+    private var shots: [CGWindowID: Shot] = [:]
+    private let lock = NSLock()
+    private(set) var lastCapture: Date?
+    /// Live labels (a temperature, a date) go stale; retake after this long.
+    private let maxAge: TimeInterval = 30 * 60
+
+    func image(for item: MenuBarItem) -> NSImage? {
+        let width = Int(item.frame.width.rounded())
+        lock.lock()
+        if let shot = shots[item.windowID], shot.width == width, Date().timeIntervalSince(shot.taken) < maxAge {
+            lock.unlock()
+            return shot.image
+        }
+        lock.unlock()
+        var image: NSImage?
+        if let cg = Capture.image(windowID: item.windowID) {
+            let picture = NSImage(cgImage: cg, size: item.frame.size)
+            // A silhouette is redrawn in ink, so it reads on light and dark paper; coloured icons stay as they are.
+            picture.isTemplate = Capture.isMonochrome(cg)
+            image = picture
+        }
+        lock.lock()
+        // An item that draws nothing yet (an app still starting) is retried next time rather than remembered.
+        if image != nil { shots[item.windowID] = Shot(image: image, width: width, taken: Date()) }
+        lastCapture = Date()
+        lock.unlock()
+        return image
+    }
+
+    func prune(keeping ids: Set<CGWindowID>) {
+        lock.lock()
+        shots = shots.filter { ids.contains($0.key) }
+        lock.unlock()
     }
 }

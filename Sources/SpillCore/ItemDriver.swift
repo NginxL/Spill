@@ -59,6 +59,10 @@ public final class ItemDriver {
     private var liveTaps: [EventTap] = []
     private var busy = false
 
+    /// When Spill last sent a mouse event of its own. Global event monitors see these too, so Spill's own
+    /// drag watcher uses this to tell them from the user's.
+    public private(set) var lastSyntheticEvent = Date.distantPast
+
     // MARK: - Public
 
     public func activate(windowID: CGWindowID, button: CGMouseButton = .left) async -> Outcome {
@@ -78,7 +82,9 @@ public final class ItemDriver {
         }
 
         let back: Back
-        if isTucked(item) {
+        // Meant to be out of the menu bar (tucked or hidden): back behind the divider, wherever it happens to be now
+        // (an item can also sit undrawn just right of the notch).
+        if isTucked(item) || (PlacementStore().placement(for: item).map { $0 != .menuBar } ?? false) {
             back = .tuck
         } else if let dest = Geometry.returnDestination(for: item, in: items) {
             back = .position(dest)
@@ -92,7 +98,9 @@ public final class ItemDriver {
         }
 
         tempShown = TempShown(windowID: item.windowID, pid: item.pid, returnTo: back,
-                              baseline: Set(Self.onScreenWindows().map(\.windowID)))
+                              // The item's own app is left out: its menu can already be open by now (the move
+                              // itself can open it), and that menu must count as the item's interface.
+                              baseline: Set(Self.onScreenWindows().filter { !($0.pid == item.pid && Self.isMenuOrPopover($0)) }.map(\.windowID)))
         await click(shown, button: button)
         startWatching()
         return .shownAndClicked
@@ -297,12 +305,10 @@ public final class ItemDriver {
         if NSEvent.pressedMouseButtons != 0 { return }
         // Only a menu or a popover hanging from the menu bar keeps the item in view. A regular app window
         // (an app that opens its main window on click) does not: the item goes back as soon as it is clicked.
-        let menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
         let open = Self.onScreenWindows().contains { w in
             guard !t.baseline.contains(w.windowID) else { return false }
-            if w.layer == menuLevel { return true }
-            // Popovers of menu bar apps sit at the status window level, like the items, but are taller than the bar.
-            if w.layer == Geometry.statusLayer { return w.frame.height > 60 }
+            if Self.isMenuOrPopover(w) { return true }
+            if w.layer == Geometry.statusLayer { return false }
             return w.pid == t.pid && w.frame.minY <= 60 && w.frame.width <= 700 && w.frame.height <= 900
         }
         let now = Date()
@@ -347,6 +353,13 @@ public final class ItemDriver {
         }
         // Windows that are off-screen (tucked items) are only in the full list.
         return Enumerator.windows().first { $0.windowID == windowID }?.frame
+    }
+
+    /// A menu, or a popover of a menu bar app (those sit at the status window level, like the items, but are
+    /// taller than the bar).
+    static func isMenuOrPopover(_ w: WindowRecord) -> Bool {
+        if w.layer == Int(CGWindowLevelForKey(.popUpMenuWindow)) { return true }
+        return w.layer == Geometry.statusLayer && w.frame.height > 60
     }
 
     static func onScreenWindows() -> [WindowRecord] {
@@ -408,12 +421,13 @@ public final class ItemDriver {
         }
     }
 
-    /// An app that has been idle sometimes ignores the first drag; a plain press and release wakes it.
+    /// An app that has been idle sometimes ignores the first drag; a press and release in place wakes it.
+    /// Command is held so the press does not open the item's menu (an open menu swallows the next drag).
     private func wakeUp(_ item: MenuBarItem, source: CGEventSource) async {
         guard let f = Self.frame(of: item.windowID) else { return }
         let p = CGPoint(x: f.midX, y: f.midY)
-        if let d = Self.event(.leftMouseDown, at: p, windowID: item.windowID, pid: item.pid, flags: [], clickState: 0, source: source),
-           let u = Self.event(.leftMouseUp, at: p, windowID: item.windowID, pid: item.pid, flags: [], clickState: 0, source: source) {
+        if let d = Self.event(.leftMouseDown, at: p, windowID: item.windowID, pid: item.pid, flags: .maskCommand, clickState: 0, source: source),
+           let u = Self.event(.leftMouseUp, at: p, windowID: item.windowID, pid: item.pid, flags: .maskCommand, clickState: 0, source: source) {
             await scramble(d, pid: item.pid)
             await scramble(u, pid: item.pid)
         }
@@ -473,6 +487,8 @@ public final class ItemDriver {
 
     /// Posts to the session tap and waits (briefly) until the event has gone through it.
     private func postAndWait(_ event: CGEvent, timeout: TimeInterval = 0.2) async {
+        lastSyntheticEvent = Date()
+        defer { lastSyntheticEvent = Date() }
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
             var finished = false
             var tap: EventTap?
@@ -498,6 +514,8 @@ public final class ItemDriver {
     /// event into the session tap; once the session has seen it, it is also delivered to the process.
     /// Status item drags are only honoured when they arrive both ways.
     private func scramble(_ event: CGEvent, pid: pid_t, timeout: TimeInterval = 0.2) async {
+        lastSyntheticEvent = Date()
+        defer { lastSyntheticEvent = Date() }
         guard let marker = CGEvent(source: nil) else { return }
         let markerID = Int64.random(in: 1...Int64.max)
         marker.setIntegerValueField(.eventSourceUserData, value: markerID)
