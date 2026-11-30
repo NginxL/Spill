@@ -1,0 +1,10 @@
+Spill
+Copyright (C) 2026 Zhiyuan Song
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+version. See LICENSE.
+
+Spill brings a menu bar item into view by moving it (a Command-drag of its status item window) and clicking it, then
+moves it back. That approach follows Ice (https://github.com/jordanbaird/Ice) and its maintained fork Thaw
+(https://github.com/thaw-app/Thaw), both GPL-3.0.

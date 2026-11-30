@@ -118,3 +118,7 @@ The mechanisms (status item window enumeration, window capture, Command-drag and
 taps) were learned by reading Ice (jordanbaird/Ice) and Thaw (thaw-app/Thaw), both GPL-3.0.
 
 © 2026 Zhiyuan Song. Contact: song@entropinia.com.
+
+## License
+
+GPL-3.0 (see [LICENSE](LICENSE)). The way Spill moves a menu bar item into view and back follows [Ice](https://github.com/jordanbaird/Ice) and its fork [Thaw](https://github.com/thaw-app/Thaw), both GPL-3.0; see [NOTICE](NOTICE).
