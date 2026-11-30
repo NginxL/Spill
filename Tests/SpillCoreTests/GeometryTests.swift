@@ -152,3 +152,21 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(Geometry.meanOpaqueLuminance(rgba: [0, 0, 0, 255])!, 0, accuracy: 0.001)
     }
 }
+
+final class MonochromeTests: XCTestCase {
+    private func pixels(_ colours: [(UInt8, UInt8, UInt8, UInt8)]) -> [UInt8] {
+        colours.flatMap { [$0.0, $0.1, $0.2, $0.3] }
+    }
+
+    func testWhiteSilhouetteIsMonochrome() {
+        XCTAssertTrue(Geometry.isMonochrome(rgba: pixels([(255, 255, 255, 255), (128, 128, 128, 128), (0, 0, 0, 0)])))
+    }
+
+    func testColouredIconIsNot() {
+        XCTAssertFalse(Geometry.isMonochrome(rgba: pixels([(255, 140, 0, 255), (255, 140, 0, 255), (255, 255, 255, 255)])))
+    }
+
+    func testEmptyIsNotMonochrome() {
+        XCTAssertFalse(Geometry.isMonochrome(rgba: pixels([(0, 0, 0, 0)])))
+    }
+}

@@ -6,17 +6,22 @@ enum CLI {
     static let bundleID = "com.entropinia.spill"
     static let showNote = Notification.Name("com.entropinia.spill.show")
     static let clickNote = Notification.Name("com.entropinia.spill.click")
+    static let settingsNote = Notification.Name("com.entropinia.spill.settings")
+    static let placeNote = Notification.Name("com.entropinia.spill.place")
 
     static let usage = """
     spill: every menu bar item, even the ones behind the notch.
 
       spill list [--json]          list all menu bar items and where they are
-      spill show                   open the Spill bar (starts the app if needed)
+      spill show                   open the Spill panel (starts the app if needed)
+      spill settings               open the settings window
       spill click <id|name> [--right]
                                    open an item's menu as if clicked in the menu bar
+      spill place <id|name> menubar|spill|hidden
+                                   choose where an item lives (the app moves it)
       spill doctor [--json]        permissions and conflicts
-      spill render <out.png> [--light|--dark]
-                                   draw the bar into an image (nothing appears on screen)
+      spill render <out.png> [--panel|--settings] [--page items|general|about] [--light|--dark] [--island] [--demo]
+                                   draw the panel or the settings window (--demo: generic sample items) into an image (nothing appears on screen)
       spill                        run the menu bar app
 
     Hotkey: Control-Option-Space. Or click Spill's icon, or click the notch.
@@ -29,7 +34,7 @@ enum CLI {
         switch cmd {
         case "list":
             let snap = Enumerator.snapshot()
-            if json { printJSON(snap) } else { printTable(snap) }
+            if json { printListJSON(snap) } else { printTable(snap) }
             return 0
         case "doctor":
             let snap = Enumerator.snapshot()
@@ -47,6 +52,25 @@ enum CLI {
         case "show":
             post(showNote, [:])
             return 0
+        case "settings":
+            post(settingsNote, [:])
+            return 0
+        case "place":
+            guard args.count >= 3, let placement = Placement(rawValue: args[2] == "menubar" ? "menuBar" : args[2]) else {
+                fputs("usage: spill place <id|name> menubar|spill|hidden\n", stderr)
+                return 2
+            }
+            let items = Enumerator.items()
+            let query = args[1]
+            guard let match = items.first(where: { String($0.windowID) == query })
+                ?? items.first(where: { $0.displayName.localizedCaseInsensitiveContains(query) }) else {
+                fputs("no menu bar item matches \"\(query)\"\n", stderr)
+                return 1
+            }
+            if match.isImmovable { fputs("\(match.displayName) is kept in the menu bar by macOS\n", stderr); return 1 }
+            post(placeNote, ["windowID": String(match.windowID), "placement": placement.rawValue])
+            print("asked Spill to put \(match.displayName) in \(placement == .menuBar ? "the menu bar" : placement.rawValue)")
+            return 0
         case "click":
             guard args.count >= 2 else { fputs("usage: spill click <id|name> [--right]\n", stderr); return 2 }
             let query = args[1]
@@ -58,19 +82,46 @@ enum CLI {
             print("asked Spill to open \(match.displayName) (\(match.windowID))")
             return 0
         case "render":
-            guard args.count >= 2 else { fputs("usage: spill render <out.png> [--light|--dark] [--width N]\n", stderr); return 2 }
+            guard args.count >= 2 else { fputs("usage: spill render <out.png> [--panel|--settings] [--light|--dark] [--width N]\n", stderr); return 2 }
             let dark: Bool? = args.contains("--dark") ? true : (args.contains("--light") ? false : nil)
-            let width = args.firstIndex(of: "--width").flatMap { args.indices.contains($0 + 1) ? Double(args[$0 + 1]) : nil }
+            var page = SettingsPage.items
+            if let i = args.firstIndex(of: "--page"), args.indices.contains(i + 1),
+               let match = SettingsPage.allCases.first(where: { $0.rawValue.lowercased() == args[i + 1] }) { page = match }
             do {
                 try MainActor.assumeIsolated {
-                    let model = BarModel.make()
-                    if let width { try model.renderPNG(to: URL(fileURLWithPath: args[1]), dark: dark, maxWidth: width) }
-                    else { try model.renderPNG(to: URL(fileURLWithPath: args[1]), dark: dark) }
+                    let library = args.contains("--demo") ? Library.demo() : Library()
+                    if !args.contains("--demo") { library.refresh() }
+                    let url = URL(fileURLWithPath: args[1])
+                    if args.contains("--settings") {
+                        let height = args.firstIndex(of: "--height").flatMap { args.indices.contains($0 + 1) ? Double(args[$0 + 1]) : nil }
+                        try Renderer.settings(library: library, page: page, dark: dark, height: height.map { CGFloat($0) } ?? 580, to: url)
+                    } else {
+                        try Renderer.panel(library: library, dark: dark, island: args.contains("--island"), to: url)
+                    }
                 }
                 print(args[1])
                 return 0
             } catch {
                 fputs("render failed: \(error)\n", stderr)
+                return 1
+            }
+        case "art":
+            // Build tooling, not documented: spill art icon|iconset|glyph <out>
+            guard args.count >= 3 else { fputs("usage: spill art icon|iconset|glyph <out>\n", stderr); return 2 }
+            do {
+                let out = URL(fileURLWithPath: args[2])
+                switch args[1] {
+                case "icon":
+                    let px = args.firstIndex(of: "--size").flatMap { args.indices.contains($0 + 1) ? Int(args[$0 + 1]) : nil } ?? 1024
+                    try Art.writeIconPNG(to: out, canvas: px)
+                case "iconset": try Art.writeIconset(to: out)
+                case "glyph": try Art.writeGlyphPreview(to: out)
+                default: fputs("unknown art target \(args[1])\n", stderr); return 2
+                }
+                print(args[2])
+                return 0
+            } catch {
+                fputs("art failed: \(error)\n", stderr)
                 return 1
             }
         case "-h", "--help", "help":
@@ -107,13 +158,29 @@ enum CLI {
         if let data = try? enc.encode(value), let s = String(data: data, encoding: .utf8) { print(s) }
     }
 
+    static func printListJSON(_ snap: Snapshot) {
+        let stored = PlacementStore().all
+        let enc = JSONEncoder()
+        guard let data = try? enc.encode(snap), var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            printJSON(snap)
+            return
+        }
+        var placements: [String: String] = [:]
+        for item in snap.items { placements[String(item.windowID)] = Arrangement.effective(item, stored: stored).rawValue }
+        object["placements"] = placements
+        if let out = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]),
+           let text = String(data: out, encoding: .utf8) { print(text) }
+    }
+
     static func printTable(_ snap: Snapshot) {
-        let hidden = snap.hiddenCount
-        print("\(snap.items.count) menu bar items, \(hidden) out of reach.")
+        let stored = PlacementStore().all
+        let tucked = Arrangement.panelItems(snap.items, stored: stored).count
+        print("\(snap.items.count) menu bar items, \(snap.hiddenCount) out of reach, \(tucked) listed in Spill.")
         for item in snap.items {
             let state = item.state.rawValue.padding(toLength: 11, withPad: " ", startingAt: 0)
+            let place = Arrangement.effective(item, stored: stored).rawValue.padding(toLength: 8, withPad: " ", startingAt: 0)
             let id = String(item.windowID).padding(toLength: 6, withPad: " ", startingAt: 0)
-            print("  \(id) \(state) x=\(Int(item.frame.minX))\tw=\(Int(item.frame.width))\t\(item.displayName)")
+            print("  \(id) \(state) \(place) x=\(Int(item.frame.minX))\tw=\(Int(item.frame.width))\t\(item.displayName)")
         }
         if !snap.otherBarManagers.isEmpty {
             print("Also running: \(snap.otherBarManagers.joined(separator: ", ")). Quit it before using Spill; both move items.")

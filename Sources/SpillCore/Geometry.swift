@@ -107,6 +107,23 @@ public enum Geometry {
         return CGRect(x: minX, y: screenFrame.maxY - safeTop, width: maxX - minX, height: safeTop)
     }
 
+    /// True when the opaque pixels of an RGBA8 premultiplied buffer are (nearly) grey. Such an icon is a
+    /// silhouette and can be drawn in any colour, so it stays readable on light and dark paper alike.
+    public static func isMonochrome(rgba: [UInt8]) -> Bool {
+        var opaque = 0, coloured = 0
+        var i = 0
+        while i + 3 < rgba.count {
+            let a = Double(rgba[i + 3]) / 255
+            if a > 0.3 {
+                opaque += 1
+                let r = Double(rgba[i]) / 255 / a, g = Double(rgba[i + 1]) / 255 / a, b = Double(rgba[i + 2]) / 255 / a
+                if max(r, g, b) - min(r, g, b) > 0.2 { coloured += 1 }
+            }
+            i += 4
+        }
+        return opaque > 0 && Double(coloured) / Double(opaque) < 0.04
+    }
+
     /// Mean luminance (0...1) of the opaque pixels of an RGBA8 premultiplied buffer, or nil if fully transparent.
     /// Used to choose a panel appearance on which captured icons stay readable.
     public static func meanOpaqueLuminance(rgba: [UInt8]) -> Double? {

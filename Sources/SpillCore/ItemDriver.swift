@@ -1,6 +1,17 @@
 import AppKit
 import CoreGraphics
 
+/// The invisible status item Spill keeps at the left edge of the visible items. Closed, it is 10 000 points
+/// wide and pushes everything left of it out of sight; open, it is a few points wide, so the tucked items
+/// come back into view and one can be dropped next to it.
+@MainActor
+public protocol DividerControl: AnyObject {
+    /// The divider's window, once it exists.
+    var windowID: CGWindowID? { get }
+    var isOpen: Bool { get }
+    func setOpen(_ open: Bool)
+}
+
 /// Opens a status item's menu as if the user clicked it in the menu bar.
 ///
 /// A visible item gets a synthetic click on its own window. An item behind the notch or off-screen is
@@ -25,11 +36,18 @@ public final class ItemDriver {
     }
 
     public var log: (String) -> Void = { print("[spill]", $0) }
+    public weak var divider: DividerControl?
+
+    /// Where a temporarily shown item goes when its menu has closed.
+    private enum Back {
+        case position(Geometry.ReturnDestination)
+        case tuck
+    }
 
     private struct TempShown {
         var windowID: CGWindowID
         var pid: pid_t
-        var returnTo: Geometry.ReturnDestination
+        var returnTo: Back
         var shownAt = Date()
         var baseline: Set<CGWindowID>
         var sawInterface = false
@@ -59,26 +77,43 @@ public final class ItemDriver {
             return .clicked
         }
 
-        let displays = Enumerator.displays()
-        guard let display = menuBarDisplay(items: items, displays: displays) else {
+        let back: Back
+        if isTucked(item) {
+            back = .tuck
+        } else if let dest = Geometry.returnDestination(for: item, in: items) {
+            back = .position(dest)
+        } else {
+            log("no way back for \(item.displayName); pressing in place")
             return AXExtras.press(item) ? .pressedInPlace : .failed
         }
-        let limit = Geometry.leftLimit(on: display, appMenuMaxX: Enumerator.appMenuMaxX())
-        guard
-            let target = Geometry.insertionTarget(forWidth: item.frame.width, items: items, on: display,
-                                                  limit: limit, excluding: item.windowID),
-            let returnTo = Geometry.returnDestination(for: item, in: items)
-        else {
+        guard let shown = await bringIntoView(item, items: items) else {
             log("no room to show \(item.displayName); pressing in place")
             return AXExtras.press(item) ? .pressedInPlace : .failed
         }
 
+        tempShown = TempShown(windowID: item.windowID, pid: item.pid, returnTo: back,
+                              baseline: Set(Self.onScreenWindows().map(\.windowID)))
+        await click(shown, button: button)
+        startWatching()
+        return .shownAndClicked
+    }
+
+    /// Moves a hidden item into the free stretch of the menu bar and waits for it to land.
+    /// Returns the item as it is now, or nil when there is no room or the move did not take.
+    private func bringIntoView(_ item: MenuBarItem, items: [MenuBarItem], preferring: CGWindowID? = nil) async -> MenuBarItem? {
+        let displays = Enumerator.displays()
+        guard let display = menuBarDisplay(items: items, displays: displays) else { return nil }
+        let limit = Geometry.leftLimit(on: display, appMenuMaxX: Enumerator.appMenuMaxX())
+        var chosen: MenuBarItem?
+        if let preferring, let p = items.first(where: { $0.windowID == preferring }), p.state == .visible,
+           p.frame.minX - item.frame.width >= limit { chosen = p }
+        guard let target = chosen ?? Geometry.insertionTarget(forWidth: item.frame.width, items: items, on: display,
+                                                              limit: limit, excluding: item.windowID) else { return nil }
         log("showing \(item.displayName) left of \(target.displayName)")
         guard await move(item, to: .leftOf(target.windowID)) else {
-            log("move failed; pressing in place")
-            return AXExtras.press(item) ? .pressedInPlace : .failed
+            log("move failed")
+            return nil
         }
-        // Wait for the window to settle on screen.
         var shown = item
         for _ in 0..<30 {
             if let now = Enumerator.item(windowID: item.windowID) {
@@ -87,12 +122,142 @@ public final class ItemDriver {
             }
             try? await Task.sleep(for: .milliseconds(10))
         }
+        return shown
+    }
 
-        tempShown = TempShown(windowID: item.windowID, pid: item.pid, returnTo: returnTo,
-                              baseline: Set(Self.onScreenWindows().map(\.windowID)))
-        await click(shown, button: button)
-        startWatching()
-        return .shownAndClicked
+    /// Left of the collapsed divider: out of sight on purpose.
+    private func isTucked(_ item: MenuBarItem) -> Bool {
+        guard let divider, !divider.isOpen, let id = divider.windowID, let f = Self.frame(of: id) else { return false }
+        return item.frame.maxX <= f.minX + 1
+    }
+
+    // MARK: - Tucking
+
+    /// Moves an item out of the menu bar, left of the divider. The divider is opened for a moment so
+    /// there is somewhere on screen to drop it.
+    public func tuck(windowID: CGWindowID) async -> Bool {
+        guard AXIsProcessTrusted(), !busy else { return false }
+        busy = true
+        defer { busy = false }
+        if let t = tempShown, t.windowID != windowID { await rehide() }
+        return await tuckNow(windowID)
+    }
+
+    private func tuckNow(_ windowID: CGWindowID) async -> Bool {
+        guard let divider, let did = divider.windowID else { return false }
+        let wasOpen = divider.isOpen
+        divider.setOpen(true)
+        defer { divider.setOpen(wasOpen) }
+        guard await waitUntil({ Self.frame(of: did).map { $0.width < 200 && $0.maxX > 0 } ?? false }) else {
+            log("divider did not open")
+            return false
+        }
+        guard let item = Enumerator.item(windowID: windowID) else { return false }
+        log("tucking \(item.displayName)")
+        return await move(item, to: .leftOf(did))
+    }
+
+    /// Brings a tucked item back into the menu bar for good (it takes the place of whatever macOS has room for).
+    /// `before` is the item it used to sit left of; it goes back there when that item is in view and there is room.
+    public func untuck(windowID: CGWindowID, before: CGWindowID? = nil) async -> Bool {
+        guard AXIsProcessTrusted(), !busy else { return false }
+        busy = true
+        defer { busy = false }
+        if let t = tempShown, t.windowID == windowID { tempShown = nil; watchTimer?.invalidate(); watchTimer = nil }
+        let items = Enumerator.items()
+        guard let item = items.first(where: { $0.windowID == windowID }) else { return false }
+        if item.state == .visible { return true }
+        return await bringIntoView(item, items: items, preferring: before) != nil
+    }
+
+    /// Puts Spill's icon in the last slot before the notch: left of the first visible item that leaves room for it.
+    /// Returns false when it could not be placed.
+    public func placeIcon(iconWindowID: CGWindowID) async -> Bool {
+        guard AXIsProcessTrusted(), !busy, let iconFrame = Self.frame(of: iconWindowID) else { return false }
+        busy = true
+        defer { busy = false }
+        let items = Enumerator.items()
+        let displays = Enumerator.displays()
+        guard let display = menuBarDisplay(items: items, displays: displays) else { return false }
+        let visible = items.filter { $0.state == .visible && !$0.isImmovable }
+            .filter { Geometry.display(for: $0.frame, in: [display]) != nil }
+        let shown = Geometry.state(frame: iconFrame, isOnScreen: true, displays: displays) == .visible
+        if shown, visible.allSatisfy({ iconFrame.maxX <= $0.frame.minX + 1 }) { return true }
+        let limit = Geometry.leftLimit(on: display, appMenuMaxX: Enumerator.appMenuMaxX())
+        guard let target = Geometry.insertionTarget(forWidth: iconFrame.width, items: items, on: display, limit: limit) else {
+            log("no room for the Spill icon next to the notch")
+            return false
+        }
+        let icon = MenuBarItem(windowID: iconWindowID, pid: ProcessInfo.processInfo.processIdentifier, app: "Spill",
+                               frame: iconFrame, isOnScreen: true, state: .visible)
+        log("placing the Spill icon left of \(target.displayName)")
+        return await move(icon, to: .leftOf(target.windowID))
+    }
+
+    /// True when the divider is left of every visible item that must stay visible (all but `tucked`, which
+    /// are meant to be left of it) and of Spill's icon, so that closing it pushes out only what is meant to go.
+    public func dividerIsSafe(iconWindowID: CGWindowID?, tucked: Set<CGWindowID> = []) -> Bool {
+        guard let did = divider?.windowID, let f = Self.frame(of: did) else { log("divider: no window"); return false }
+        let displays = Enumerator.displays()
+        let visible = Enumerator.items(withLabels: false).filter { $0.state == .visible && !tucked.contains($0.windowID) }
+        if let blocker = visible.first(where: { f.maxX > $0.frame.minX + 1 }) {
+            log("divider (\(Int(f.minX))-\(Int(f.maxX))) is right of \(blocker.displayName) at \(Int(blocker.frame.minX))")
+            return false
+        }
+        if let iconWindowID, let i = Self.frame(of: iconWindowID) {
+            if f.maxX > i.minX + 1 { log("divider is right of the icon"); return false }
+            if Geometry.state(frame: i, isOnScreen: true, displays: displays) != .visible { log("icon is not visible"); return false }
+        }
+        return true
+    }
+
+    /// Moves the divider to the left edge of the visible items (it must be open). Returns whether it is now safe to close.
+    public func placeDivider(iconWindowID: CGWindowID?, tucked: Set<CGWindowID> = []) async -> Bool {
+        guard AXIsProcessTrusted(), !busy, let divider, divider.isOpen, let did = divider.windowID,
+              let f = Self.frame(of: did) else { return false }
+        busy = true
+        defer { busy = false }
+        if dividerIsSafe(iconWindowID: iconWindowID, tucked: tucked) { return true }
+        let visible = Enumerator.items(withLabels: false).filter { $0.state == .visible && !tucked.contains($0.windowID) }
+        var anchors: [(id: CGWindowID, minX: CGFloat)] = visible.map { ($0.windowID, $0.frame.minX) }
+        if let iconWindowID, let i = Self.frame(of: iconWindowID) { anchors.append((iconWindowID, i.minX)) }
+        guard let leftmost = anchors.min(by: { $0.minX < $1.minX }) else { return false }
+        let me = MenuBarItem(windowID: did, pid: ProcessInfo.processInfo.processIdentifier, app: "Spill", frame: f,
+                             isOnScreen: f.maxX > 0, state: .visible)
+        let iconF = iconWindowID.flatMap { Self.frame(of: $0) }
+        log("divider \(Int(f.minX))-\(Int(f.maxX)), icon \(iconF.map { "\(Int($0.minX))-\(Int($0.maxX))" } ?? "?"), leftmost \(leftmost.id) at \(Int(leftmost.minX))")
+        // The icon must end up right of the divider. If the divider is on the icon's right, move the icon over it.
+        if let iconWindowID, let iconF, f.maxX > iconF.minX + 1 {
+            let icon = MenuBarItem(windowID: iconWindowID, pid: ProcessInfo.processInfo.processIdentifier, app: "Spill",
+                                   frame: iconF, isOnScreen: true, state: .visible)
+            log("moving the icon right of the divider")
+            _ = await move(icon, to: .rightOf(did))
+        }
+        if !dividerIsSafe(iconWindowID: iconWindowID, tucked: tucked), let leftmostNow = leftmostAnchor(iconWindowID: iconWindowID, tucked: tucked),
+           let now = Self.frame(of: did) {
+            let me2 = MenuBarItem(windowID: did, pid: ProcessInfo.processInfo.processIdentifier, app: "Spill", frame: now,
+                                  isOnScreen: now.maxX > 0, state: .visible)
+            log("placing the divider left of \(leftmostNow)")
+            _ = await move(me2, to: .leftOf(leftmostNow))
+        }
+        return dividerIsSafe(iconWindowID: iconWindowID, tucked: tucked)
+    }
+
+    private func leftmostAnchor(iconWindowID: CGWindowID?, tucked: Set<CGWindowID>) -> CGWindowID? {
+        var anchors: [(id: CGWindowID, minX: CGFloat)] = Enumerator.items(withLabels: false)
+            .filter { $0.state == .visible && !tucked.contains($0.windowID) }.map { ($0.windowID, $0.frame.minX) }
+        if let iconWindowID, let i = Self.frame(of: iconWindowID) { anchors.append((iconWindowID, i.minX)) }
+        return anchors.min(by: { $0.minX < $1.minX })?.id
+    }
+
+    private func waitUntil(_ condition: () -> Bool, timeout: Duration = .milliseconds(800)) async -> Bool {
+        let clock = ContinuousClock()
+        let deadline = clock.now + timeout
+        while clock.now < deadline {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return condition()
     }
 
     /// Puts a temporarily shown item back where it was.
@@ -103,7 +268,10 @@ public final class ItemDriver {
         tempShown = nil
         guard let item = Enumerator.item(windowID: t.windowID) else { return }
         log("putting \(item.displayName) back")
-        _ = await move(item, to: t.returnTo)
+        switch t.returnTo {
+        case .position(let destination): _ = await move(item, to: destination)
+        case .tuck: _ = await tuckNow(t.windowID)
+        }
     }
 
     public var hasTemporarilyShownItem: Bool { tempShown != nil }
@@ -153,11 +321,14 @@ public final class ItemDriver {
     }
 
     static func frame(of windowID: CGWindowID) -> CGRect? {
-        guard
-            let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], windowID) as? [[String: Any]],
-            let dict = list.first?[kCGWindowBounds as String] as? NSDictionary
-        else { return nil }
-        return CGRect(dictionaryRepresentation: dict)
+        if let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], windowID) as? [[String: Any]],
+           let entry = list.first(where: { ($0[kCGWindowNumber as String] as? Int) == Int(windowID) }),
+           let dict = entry[kCGWindowBounds as String] as? NSDictionary,
+           let rect = CGRect(dictionaryRepresentation: dict) {
+            return rect
+        }
+        // Windows that are off-screen (tucked items) are only in the full list.
+        return Enumerator.windows().first { $0.windowID == windowID }?.frame
     }
 
     static func onScreenWindows() -> [WindowRecord] {
@@ -172,7 +343,10 @@ public final class ItemDriver {
         switch destination {
         case .leftOf(let id), .rightOf(let id): targetID = id
         }
-        guard let start = Self.frame(of: item.windowID), let targetFrame = Self.frame(of: targetID) else { return false }
+        guard let start = Self.frame(of: item.windowID), let targetFrame = Self.frame(of: targetID) else {
+            log("move: no frame for \(item.windowID) or \(targetID)")
+            return false
+        }
         switch destination {
         case .leftOf: if abs(start.maxX - targetFrame.minX) < 0.5 { return true }
         case .rightOf: if abs(start.minX - targetFrame.maxX) < 0.5 { return true }
@@ -197,7 +371,7 @@ public final class ItemDriver {
                                       pid: item.pid, flags: .maskCommand, clickState: 0, source: source),
                 let up = Self.event(.leftMouseUp, at: end, windowID: targetID, pid: item.pid, flags: [],
                                     clickState: 0, source: source)
-            else { return false }
+            else { log("move: could not build events"); return false }
             await scramble(down, pid: item.pid)
             await waitForFrameChange(item.windowID, from: start)
             await scramble(up, pid: item.pid)

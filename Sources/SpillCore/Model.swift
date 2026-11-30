@@ -101,6 +101,11 @@ public struct Snapshot: Codable, Sendable {
     public struct Permissions: Codable, Sendable {
         public var accessibility: Bool
         public var screenRecording: Bool
+
+        public init(accessibility: Bool, screenRecording: Bool) {
+            self.accessibility = accessibility
+            self.screenRecording = screenRecording
+        }
     }
 
     public init(displays: [DisplayGeometry], items: [MenuBarItem], permissions: Permissions, otherBarManagers: [String]) {

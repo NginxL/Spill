@@ -51,6 +51,8 @@ public enum Capture {
         Geometry.meanOpaqueLuminance(rgba: pixels(image)) == nil
     }
 
+    public static func isMonochrome(_ image: CGImage) -> Bool { Geometry.isMonochrome(rgba: pixels(image)) }
+
     /// Whether the captured icons are mostly light (drawn for a dark menu bar).
     public static func iconsAreLight(_ images: [CGImage]) -> Bool? {
         let values = images.compactMap { Geometry.meanOpaqueLuminance(rgba: pixels($0)) }

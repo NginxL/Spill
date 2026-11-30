@@ -1,0 +1,136 @@
+import Foundation
+
+/// Where the user wants an item to live.
+public enum Placement: String, Codable, CaseIterable, Sendable, Identifiable {
+    /// In the menu bar, wherever macOS has room for it.
+    case menuBar
+    /// Tucked away: out of the menu bar, one click from Spill.
+    case spill
+    /// Tucked away for good: out of the menu bar and not listed in Spill either.
+    case hidden
+
+    public var id: String { rawValue }
+}
+
+extension MenuBarItem {
+    /// An identity that survives relaunches (window IDs do not): the owning app plus the item's
+    /// accessibility identifier when it has one. Labels are not used, they carry live values ("75.7°C").
+    public var key: String { "\(bundleID ?? app)#\(identifier ?? "")" }
+
+    /// A short name for tiles and rows: the app, or for macOS's own items the item ("Wi‑Fi", "Battery").
+    public var shortName: String {
+        let system: Set<String> = ["Control Center", "SystemUIServer", "TextInputMenuAgent"]
+        if system.contains(app), let name, !name.isEmpty {
+            let first = name.split(whereSeparator: { $0 == "," || $0 == "–" }).first.map { $0.trimmingCharacters(in: .whitespaces) }
+            if let first, !first.isEmpty { return first }
+        }
+        return app
+    }
+}
+
+/// What the user chose, kept in `UserDefaults`.
+public struct PlacementStore {
+    private let defaults: UserDefaults
+    private let storageKey = "placements"
+
+    public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+    public var all: [String: Placement] {
+        guard let data = defaults.data(forKey: storageKey),
+              let raw = try? JSONDecoder().decode([String: Placement].self, from: data) else { return [:] }
+        return raw
+    }
+
+    public func placement(for item: MenuBarItem) -> Placement? { all[item.key] }
+
+    private let anchorKey = "anchors"
+
+    /// The item that sat just right of `item` when it was tucked, so that "Menu bar" can put it back there.
+    public func anchor(for item: MenuBarItem) -> String? {
+        guard let data = defaults.data(forKey: anchorKey),
+              let all = try? JSONDecoder().decode([String: String].self, from: data) else { return nil }
+        return all[item.key]
+    }
+
+    public func setAnchor(_ neighbour: MenuBarItem?, for item: MenuBarItem) {
+        var all: [String: String] = [:]
+        if let data = defaults.data(forKey: anchorKey), let old = try? JSONDecoder().decode([String: String].self, from: data) { all = old }
+        all[item.key] = neighbour?.key
+        if let data = try? JSONEncoder().encode(all) { defaults.set(data, forKey: anchorKey) }
+    }
+
+    public func set(_ placement: Placement, for item: MenuBarItem) {
+        var current = all
+        current[item.key] = placement
+        if let data = try? JSONEncoder().encode(current) { defaults.set(data, forKey: storageKey) }
+    }
+}
+
+/// Pure rules for what is shown where. No system calls, so it is unit-tested.
+public enum Arrangement {
+    /// What the user sees for `item`: their choice if they made one, otherwise what the menu bar does.
+    /// An item macOS cannot move is always in the menu bar.
+    public static func effective(_ item: MenuBarItem, stored: [String: Placement]) -> Placement {
+        if item.isImmovable { return .menuBar }
+        if let chosen = stored[item.key] {
+            // "Menu bar" is a wish: if there is no room, macOS tucks the item anyway.
+            return chosen == .menuBar && !item.state.isReachable ? .spill : chosen
+        }
+        return item.state.isReachable ? .menuBar : .spill
+    }
+
+    /// The items Spill lists in its panel: out of reach, and not hidden for good.
+    public static func panelItems(_ items: [MenuBarItem], stored: [String: Placement]) -> [MenuBarItem] {
+        ordered(items).filter { !$0.state.isReachable && effective($0, stored: stored) == .spill }
+    }
+
+    public struct Counts: Equatable, Sendable {
+        public var menuBar = 0, spill = 0, hidden = 0
+        public var total: Int { menuBar + spill + hidden }
+    }
+
+    public static func counts(_ items: [MenuBarItem], stored: [String: Placement]) -> Counts {
+        var c = Counts()
+        for item in items {
+            switch effective(item, stored: stored) {
+            case .menuBar: c.menuBar += 1
+            case .spill: c.spill += 1
+            case .hidden: c.hidden += 1
+            }
+        }
+        return c
+    }
+
+    /// Menu bar order, left to right.
+    public static func ordered(_ items: [MenuBarItem]) -> [MenuBarItem] {
+        items.sorted { ($0.frame.minX, $0.windowID) < ($1.frame.minX, $1.windowID) }
+    }
+
+    // MARK: - Sentences
+
+    private static let words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"]
+
+    /// "Five items are tucked away."
+    public static func panelSentence(count: Int) -> String {
+        switch count {
+        case 0: return "Nothing is tucked away."
+        case 1: return "One item is tucked away."
+        default: return "\(count < words.count ? words[count] : String(count)) items are tucked away."
+        }
+    }
+
+    public static func panelHint(count: Int) -> String {
+        count == 0 ? "Everything fits in your menu bar." : "Click one to open it."
+    }
+
+    /// "You have 12 menu bar items. Eight are in the menu bar, three are in Spill, one is hidden."
+    public static func summary(_ c: Counts) -> String {
+        func n(_ v: Int) -> String { v == 0 ? "none" : (v < words.count ? words[v].lowercased() : String(v)) }
+        var parts: [String] = []
+        parts.append("\(n(c.menuBar)) in the menu bar")
+        parts.append("\(n(c.spill)) in Spill")
+        if c.hidden > 0 { parts.append("\(n(c.hidden)) hidden") }
+        let list = parts.count == 3 ? "\(parts[0]), \(parts[1]) and \(parts[2])" : "\(parts[0]) and \(parts[1])"
+        return "You have \(c.total) menu bar items: \(list)."
+    }
+}

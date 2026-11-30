@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Known limits
+    url: https://github.com/realAllenSong/Spill#requirements-and-limits
+    about: Check the requirements and known limits before opening an issue.

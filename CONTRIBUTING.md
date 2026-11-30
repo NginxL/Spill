@@ -1,0 +1,52 @@
+# Contributing to Spill
+
+Thanks for your interest in Spill. Bug reports, small fixes, features and docs are all welcome.
+
+## Getting started
+
+```bash
+git clone https://github.com/realAllenSong/Spill.git
+cd Spill
+swift build              # debug build
+swift test               # unit tests
+scripts/build-app.sh     # release build, signed: build/Spill.app
+```
+
+You need macOS 15 and a Swift 6 toolchain (Xcode 16 or later). Spill needs Accessibility (and optionally Screen Recording) granted to the built app. Grant them yourself in System Settings; the script signs with your Apple Development certificate when it finds one, so the grants survive rebuilds.
+
+## Where the code is
+
+- `Sources/SpillCore`: the logic and the system access. Geometry, placement, finding status items, window capture, event taps, and the driver that moves an item into view and back.
+- `Sources/Spill`: the app. The panel, Settings, the divider item, the hotkey and the command line.
+- `Tests/SpillCoreTests`: unit tests for SpillCore.
+
+Pure logic gets a unit test. If you add or change geometry, placement or any other calculation, put it in SpillCore and cover it in `Tests/SpillCoreTests`. Code that needs a real menu bar (event taps, window capture) is tried by hand; say what you tried in the pull request.
+
+## Reporting a bug
+
+Open an issue with the bug report template and include:
+
+- your macOS version and display setup (built-in notched display, external display, or both)
+- the output of `spill list --json`
+- the output of `spill doctor --json`
+- the lines in Console.app that start with `Spill:`
+
+## Design
+
+- The content is the product. A screen opens with one plain sentence of what is true.
+- Typography and hairlines, not boxes. Warm paper, near-black ink, one terracotta accent (#C2562F); dark follows the system.
+- Native controls and the system font. No stats or paths on main views.
+
+## Pull requests
+
+- Open an issue first for anything larger than a small fix.
+- Keep pull requests focused, with a short note on what changes and why.
+- Run `swift test` before you push.
+
+## License
+
+Spill is licensed under the [GPL-3.0](LICENSE). By contributing you agree that your changes are released under the same license.
+
+## Questions
+
+Open an issue on GitHub, or write to song@entropinia.com.
