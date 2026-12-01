@@ -53,7 +53,7 @@ public enum Geometry {
     }
 
     /// macOS does not draw a status item that starts within about this many points right of the notch: measured on
-    /// a 14" MacBook Pro, an item at notch + 17 pt stays undrawn (window off screen) while one at notch + 35 pt shows.
+    /// a 16" MacBook Pro (1496 pt wide), an item at notch + 17 pt stays undrawn (window off screen) while one at notch + 35 pt shows.
     public static let notchDeadZone: CGFloat = 35
 
     /// Left edge of the free stretch of menu bar on the display: right of the notch's dead zone, or right of the

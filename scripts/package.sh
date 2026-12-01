@@ -8,7 +8,7 @@
 # so you do it yourself):
 #   xcrun notarytool store-credentials Spill-notary --apple-id <id> --team-id <team>
 # Override the name with NOTARY_PROFILE. Nothing here publishes anything: the zip lands in dist/ and the
-# sha256 is written into Casks/spill.rb. Attaching the zip to a GitHub release is your call.
+# sha256 is written into packaging/homebrew/spill.rb. Attaching the zip to a GitHub release is your call.
 # Run through the memory queue:  ~/.rosetta/bin/rosetta guard run --max-gb 6 --timeout 1800 -- scripts/package.sh
 set -eu
 cd "$(dirname "$0")/.."
@@ -33,6 +33,6 @@ rm -f "$ZIP"
 ditto -c -k --norsrc --keepParent "$APP" "$ZIP"
 SHA="$(shasum -a 256 "$ZIP" | awk '{print $1}')"
 # Keep the Homebrew cask in step with the zip.
-sed -i '' -E "s/^( *version )\".*\"/\1\"$VERSION\"/; s/^( *sha256 )\".*\"/\1\"$SHA\"/" Casks/spill.rb
+sed -i '' -E "s/^( *version )\".*\"/\1\"$VERSION\"/; s/^( *sha256 )\".*\"/\1\"$SHA\"/" packaging/homebrew/spill.rb
 echo "$ZIP"
 echo "sha256 $SHA"

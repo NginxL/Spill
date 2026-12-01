@@ -1,0 +1,21 @@
+# Changelog
+
+## 0.2.0 (2026-11-30)
+
+The first public release.
+
+- **The notch opens.** On a notched MacBook the panel grows out of the notch; clicking the notch opens and closes it. On a display without a notch it drops from Spill's icon.
+- **Three states per item.** Menu bar, Spill (tucked, one click away) or Hidden (tucked and not listed), on the Items page of Settings or with `spill place`. The panel lists only what is tucked away, never what is already visible.
+- **Drag in, drag out.** Command-drag a menu bar item onto the notch (or onto Spill's icon) and it opens like a mouth to take it. Drag a tile out of the panel up into the menu bar to put it back next to the item it sat beside.
+- **Opening a tucked item.** It is moved into view, clicked, and kept there for as long as its menu or popover is open (popovers at the status window level count too); once it closes the item goes back within about a second. The pointer is never hidden.
+- **Spill's icon stays in the first slot right of the notch.** macOS never draws an item in the first ~35 pt right of the notch; Spill no longer places anything there.
+- **Self-healing.** After an app restart, a display change or wake, Spill tucks or returns items as you set them. The check runs every 8 s and costs a few milliseconds when nothing moved (it used to read every app's labels on the main thread, about 0.5 s).
+- **Fewer recording indicators.** Item pictures are captured once per item and again only when the width changes or after 30 minutes; every capture made macOS show its Screen Recording indicator, whose 48 pt slot pushed the items next to the notch about.
+- **Footprint:** 29 MB of memory, 0.17% CPU at idle with 27 menu bar items on a 16-inch MacBook Pro (M3 Max), measured with `evals/footprint.sh`.
+- **Command line:** `list`, `show`, `settings`, `login on|off|status`, `click`, `place`, `doctor`, `render`; an agent skill in `skill/`.
+- **New mark:** a black pill (the notch, grown) with menu bar items tumbling out of it.
+- **Signed with a Developer ID and notarized.**
+
+## 0.1.0
+
+First working version, not released: lists every menu bar item, including those behind the notch, and opens them as if clicked.

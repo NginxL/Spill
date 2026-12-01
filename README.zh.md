@@ -6,7 +6,11 @@
 
 <p align="center">
   带刘海的 MacBook 上，每一个菜单栏图标都点得开。<br/>
-  放不下的图标被排到摄像头下面，从来没画出来过。Spill 把它们列进一个小面板，点一下，菜单就在原来的位置打开。
+  放不下的图标被排到摄像头下面，从来没画出来过。Spill 从刘海里长出一个小面板，把它们列出来，点一下就像没有刘海一样打开。
+</p>
+
+<p align="center">
+  <b>27 个菜单栏图标时，内存 29 MB，闲置 CPU 0.17%</b>（<a href="evals/README.md">怎么测的</a>）
 </p>
 
 <p align="center">
@@ -15,135 +19,182 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="GPL-3.0 许可证" /></a>
-  <img src="https://img.shields.io/badge/platform-macOS-brightgreen" alt="平台：macOS" />
+  <img src="https://img.shields.io/badge/platform-macOS%2015%2B-brightgreen" alt="平台：macOS 15 及以上" />
   <a href="https://github.com/realAllenSong/Spill/releases/latest"><img src="https://img.shields.io/github/v/release/realAllenSong/Spill?color=orange" alt="最新版本" /></a>
-  <img src="https://img.shields.io/badge/status-pre--release-lightgrey" alt="状态：预发布" />
+  <img src="https://img.shields.io/badge/Swift-6-F05138" alt="Swift 6" />
 </p>
 
 <p align="center">
-  <img src="assets/hero.png" width="760" alt="Spill 的图标在刘海前的最后一格，从它下面落下的面板列出被收起的图标" />
-  <br/><sub>图中是 Spill 自己的界面，由 <code>spill render</code> 渲染而成。</sub>
+  <img src="assets/hero.png" width="760" alt="MacBook 菜单栏中间是刘海，一个黑色面板从刘海里长出来，列着五个被收起的图标" />
+  <br/><sub>面板是 Spill 的真实界面，由 <code>spill render --island --demo</code> 画出；五个图标是通用示例，周围的菜单栏是示意图。</sub>
 </p>
 
 ---
 
-Spill 是给带刘海的 MacBook 用的菜单栏应用。菜单栏图标太多时，macOS 会把放不下的那部分排到摄像头下面，不再绘制。Spill 的图标放在刘海前的最后一格。点它，一个纸色的小面板落下来，里面只有被收起的图标。再点其中一个，它的菜单就在平时的位置打开，像没有刘海一样。
+Spill 是给带刘海的 MacBook 用的菜单栏应用。图标太多时，macOS 会把放不下的那部分排到摄像头下面，不再绘制。Spill 待在刘海右边第一格。点它，或者直接点刘海，一个黑色面板从刘海里长出来，里面是被收起的图标。点其中一个，它的菜单就在平时的位置打开。它是 Bartender、Ice、Hidden Bar 之外一个只做这一件事的小工具。
 
-菜单栏被占满的其他显示器上，它也能用。所有处理都在你的 Mac 上完成：不联网，不统计，不用账号。
+所有处理都在你的 Mac 上：不联网，不统计，不用账号。
 
-目前是预发布版本（0.2.0）。构建和测试环境是 macOS 15.6 加一台 14 英寸 MacBook Pro，详见[系统要求与限制](#系统要求与限制)。
+## 0.2.0 有什么
 
-界面刻意保持安静：暖色纸面、近黑的墨色、一种赤陶色强调色。图标是一颗黑色胶囊（长大的刘海），菜单栏图标从里面一个个掉出来。
+第一个公开版本。
+
+- **刘海会打开。** 在带刘海的 MacBook 上，面板像灵动岛一样从刘海里长出来；没有刘海的显示器上，它从 Spill 的图标下面落下。
+- **拖进去，拖出来。** 按住 Command 把任意菜单栏图标拖到刘海上，刘海张开把它收下再合上。把面板里的图标往上拖回菜单栏，就放回去了。
+- **每个图标三种状态：** 菜单栏、Spill（收起，点一下就有）、隐藏（收起且不列出）。
+- **小：** 测试机上内存 29 MB，闲置 CPU 0.17%，见 [evals](evals/README.md)。
+
+详细内容见 [CHANGELOG](CHANGELOG.zh.md)。
 
 ## 它做什么
 
-每个菜单栏图标有三种状态，在设置的 **Items** 页里逐个选择。
+每个菜单栏图标有三种状态，在设置的 **Items** 页里选，或者直接拖。
 
 | 状态 | 效果 |
 |------|------|
 | **Menu bar**（菜单栏） | 图标留在菜单栏里。 |
-| **Spill** | 图标被收起。点一下 Spill 的图标，就在面板里看到它。 |
+| **Spill** | 图标被收起。点一下刘海或 Spill 的图标就能看到。 |
 | **Hidden**（隐藏） | 图标被收起，面板里也不列出。 |
 
-面板里只列被收起的图标，已经看得见的不会重复出现。时钟和控制中心由 macOS 固定在菜单栏里，一直留在那儿。
-
-除了点 Spill 的图标，点一下刘海，或按 **Control-Option-Space**（⌃⌥空格），也能打开面板。
+面板里只列被收起的图标，看得见的不会重复出现。时钟和控制中心由 macOS 固定在菜单栏里，一直留在那儿。
 
 <p align="center">
-  <img src="assets/settings.png" width="560" alt="Spill 的设置窗口，Items 页：每个菜单栏图标都有 Menu bar、Spill、Hidden 三选一" />
-  <br/><sub>设置，Items 页（示例图标）。不常用的放进 Spill，永远不想看的设为 Hidden。选回 Menu bar，图标会回到原来的位置。</sub>
+  <img src="assets/drag.png" width="600" alt="按住 Command 把一个图标从菜单栏拖向刘海，刘海张开成一个写着 Drop it here 的黑色小面板" />
+  <br/><sub>按住 Command 把图标拖到刘海上就收起了（由 <code>spill render --mouth --island</code> 画出）。</sub>
 </p>
+
+<p align="center">
+  <img src="assets/settings.png" width="520" alt="Spill 的设置窗口，Items 页：每个菜单栏图标都有 Menu bar、Spill、Hidden 三选一" />
+  <br/><sub>设置，Items 页（示例图标）。选回 Menu bar，图标会回到原来的位置。</sub>
+</p>
+
+没有刘海但菜单栏被占满的显示器（比如接了外接屏、应用菜单又很长）也能用，那里面板从 Spill 的图标下面落下（[示意图](assets/popover.png)）。
+
+Spill 会自己维持秩序。某个应用重启后图标冒回来、接上显示器、电脑从睡眠醒来时，它都会看一眼菜单栏，按你的设置把图标收起或放回。这次检查只要几毫秒，菜单栏没变就什么都不做。
 
 ## 安装
 
-用 Homebrew（第一个版本发布后可用）：
+用 Homebrew：
 
 ```sh
 brew install --cask realallensong/tap/spill
 ```
 
-也可以到 [Releases](https://github.com/realAllenSong/Spill/releases/latest) 下载 zip，解压后把 **Spill.app** 放进“应用程序”文件夹，再打开。想开启“登录时打开”（Open at login），先把它放进“应用程序”，否则这个开关不起作用。
+或者从 [Releases](https://github.com/realAllenSong/Spill/releases/latest) 下载 `Spill-<版本>.zip`，解压后把 **Spill.app** 拖进「应用程序」再打开。应用用 Developer ID 签名，并经过 Apple 公证。
 
-## 第一次运行
+系统要求：macOS 15（Sequoia）及以上，Apple 芯片。
 
-Spill 没有 Dock 图标，只住在菜单栏里。第一次要做三件事：
+## 第一次使用
 
-1. **先退出 Bartender、Ice、Thaw 或 Hidden Bar**，如果它们开着。它们挪的是同一批图标，两边会抢位置。
-2. **允许“辅助功能”（Accessibility）。** 必需。Spill 靠它读出每个图标的名字，也靠它打开图标。
-3. **允许“屏幕录制”（Screen Recording）**，可选。Spill 用它给每个图标拍一张图。没有它，面板里显示的是应用图标。
+Spill 没有程序坞图标，只住在菜单栏里。第一次打开时：
 
-两项权限都由你自己在“系统设置 > 隐私与安全性”里授予。缺哪一项，面板和设置的 General 页会提示，旁边有按钮直接打开对应的面板。macOS 提示时，退出再重新打开 Spill。
+1. **退出 Bartender、Ice、Thaw 或 Hidden Bar**（如果在运行）。它们移动的是同一批图标，两个应用同时移动会互相打架。
+2. **允许「辅助功能」。** 必需。Spill 靠它读图标的名字，并移动、打开图标。
+3. **允许「录屏」**（可选）。Spill 用它给每个图标拍一张图；不允许的话，面板里显示应用自己的图标。
+
+两项都在「系统设置 › 隐私与安全性」里打开。缺哪一项，面板和「设置 › General」会直接说，并给一个跳到对应页面的按钮。
 
 ## 使用
 
-- **打开面板：** 点 Spill 的图标，点刘海，或按 Control-Option-Space。
-- **打开一个图标：** 点它。菜单或窗口出现在它平时出现的地方。
-- **右键**点一个图标，会给它发一次右键点击，适合在那个位置放着第二个菜单的应用。
-- **关闭面板：** 按 Esc，或点别处。
-- **设置：** 右键点 Spill 的图标，选 Settings。Items 页给每个图标选 Menu bar、Spill 或 Hidden。General 页有点刘海打开、登录时打开和权限。About 页是版本和项目链接。
+- **打开面板：** 点刘海、点 Spill 的图标，或按 Control-Option-Space（⌃⌥空格）。
+- **打开图标：** 点它。Spill 会在它的菜单或弹窗打开期间把它挪进菜单栏，关掉后再收回去。
+- **右键**图标，等于在菜单栏里右键它，给那些在右键里放了第二个菜单的应用用。
+- **收起图标：** 按住 Command 把它从菜单栏拖到刘海上（其他显示器上拖到 Spill 的图标上）。
+- **放回图标：** 把面板里的图标往上拖回菜单栏，或在设置里改成 Menu bar。
+- **关闭面板：** 按 Esc、再点一次刘海，或点别处。
+- **设置：** 右键 Spill 的图标。Items 设置每个图标的状态；General 里有「点刘海打开」、开机启动和权限。
 
-## 命令行
+## 命令行与 agent
 
-应用本身就是命令行工具。想放进 PATH：
+应用本身也是命令行工具：
 
 ```sh
 ln -sf /Applications/Spill.app/Contents/MacOS/Spill ~/.local/bin/spill
 ```
 
 ```sh
-spill list [--json]                  # 所有菜单栏图标：窗口 id、应用、名字、位置、状态
+spill list [--json]                  # 所有菜单栏图标：窗口 id、应用、名字、位置、状态、放置
 spill show                           # 打开面板
 spill settings                       # 打开设置
-spill click <id|name> [--right]      # 像点击一样打开某个图标的菜单
-spill place <id|name> menubar|spill|hidden [--before <id|name>]   # 选择图标放在哪里
-spill doctor [--json]                # 权限，以及是否有其他菜单栏管理工具在运行
-spill render out.png [--panel|--settings] [--page items|general|about] [--light|--dark] [--demo]
+spill login on|off|status            # 开机启动
+spill click <id|名字> [--right]      # 像在菜单栏里点它一样打开菜单
+spill place <id|名字> menubar|spill|hidden [--before <id|名字>]   # 决定图标放哪儿
+spill doctor [--json]                # 权限，以及是否有别的菜单栏管理工具在运行
+spill render out.png [--panel|--settings|--mouth] [--island] [--light|--dark] [--demo]
 ```
 
-- 图标的 `state` 是 `visible`、`behindNotch` 或 `hidden`。
-- `list`、`doctor`、`render` 在调用它的进程里运行，所以报告的是你终端的权限。`show`、`settings`、`click` 由正在运行的 Spill 用它自己的权限完成。
-- `spill render` 把 Spill 自己的界面画成 PNG，屏幕上什么也不会出现。本页顶部的图就是这样画出来的。
-- 编程用的 agent 也能用：见 [skill/SKILL.md](skill/SKILL.md)。
+- 图标的 `state` 是 `visible`、`behindNotch` 或 `hidden`；放置是 `menuBar`、`spill` 或 `hidden`。
+- `list`、`doctor`、`render` 在调用它的进程里运行，所以报告的是你终端的权限；`show`、`settings`、`click`、`place` 交给正在运行的 Spill 用它自己的权限去做。
+- `spill render` 把 Spill 的界面画成 PNG，不在屏幕上显示任何东西。本页所有图片都是这样画的。
+- 编程 agent（Claude Code、Codex）可以通过 [skill/SKILL.md](skill/SKILL.md) 使用它。
 
-## 原理
+## 工作原理
 
-- **找到图标。** 每个状态栏图标都是状态窗口层级上的一个窗口。Spill 读取窗口列表，把每个窗口的位置和刘海的矩形比对。名字来自各个应用的辅助功能 `AXExtrasMenuBar`。
-- **图标的图片。** `CGWindowListCreateImageFromArray` 读取窗口自己的后备存储，所以屏幕外的窗口也能拍。它需要“屏幕录制”权限。没有权限时，Spill 显示应用图标。
-- **打开被收起的图标。** Spill 用一次合成的 Command 拖动把它挪进看得见的那一段，这是 Ice、Thaw 和 Bartender 用的同一种机制。接着点击它，菜单就在正常的位置打开，菜单关闭后再把它挪回去。这几毫秒里指针会被隐藏，事后放回原处。
-- **Spill 和 Hidden 状态的图标。** 它们被收起在一个看不见的分隔符左边。那是一个 10 000 pt 宽的状态栏图标，把左边的图标推到屏幕之外。收窄分隔符之前，Spill 会先确认它在所有要留下的图标左边；收窄之后再检查一次：如果有你想留在菜单栏里的图标被一起推走了，分隔符会立刻重新展开。退出 Spill 时分隔符消失，所有图标都会回来。
+- **找图标。** 每个菜单栏图标都是一个处在状态栏层级的窗口。Spill 读系统窗口列表，把每个窗口的位置和 `NSScreen` 给出的刘海区域比较。名字来自各应用的辅助功能 `AXExtrasMenuBar`。
+- **收起。** 设为 Spill 或 Hidden 的图标放在一条看不见的分隔条左边。分隔条是一个 10 000 pt 宽的状态栏项目，把它们挤出屏幕。合上分隔条前后，Spill 都会检查有没有想留着的图标被一起带走，有的话立刻重新打开。退出 Spill，分隔条消失，所有图标都回来。
+- **打开收起的图标。** Spill 用一次模拟的 Command 拖动把它挪进看得见的那段菜单栏（Ice、Thaw、Bartender 用的也是这个办法），再点它，菜单就在正常位置打开。菜单或弹窗开着时图标留着，关掉后它回去。鼠标指针从不隐藏，最后停在你原来的位置。
+- **图标的图片。** `CGWindowListCreateImageFromArray` 读的是窗口自己的绘制内容，所以屏幕外的窗口也能拍。每个图标只拍一次，宽度变了或过了 30 分钟才重拍，因为每拍一次，macOS 都会把「正在录屏」的指示器亮几秒。
 
-## 系统要求与限制
+## 你要接受的取舍
 
-- macOS 15（Sequoia）或更新。构建和测试环境是 macOS 15.6 加一台 14 英寸 MacBook Pro。macOS 26 没有测试过。
-- “辅助功能”必需，“屏幕录制”可选。
-- 不要和 Bartender、Ice、Thaw 或 Hidden Bar 同时运行。
-- 时钟和控制中心挪不动。
-- 如果没有空位把图标挪进视野，Spill 会在原地按它，菜单可能在刘海下面打开。
-- 预发布软件，难免有毛边，欢迎反馈：见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-- 只在本机运行。Spill 不建立网络连接，也不发送任何统计。
+- **图标得在菜单栏里才能打开菜单。** macOS 只允许菜单从菜单栏上的图标打开，所以菜单开着的时候，被收起的图标会临时出现在菜单栏里，Spill 自己的图标这时可能被挤到刘海后面，关掉后都会复位。
+- **没地方就挪不了。** 菜单栏满到刘海右边一格都没有时，Spill 只能原地按下这个图标，菜单可能会在刘海下面打开。
+- **必须给辅助功能权限。** 没有它，Spill 只能列出图标，不能移动和打开。
+- **录屏指示器。** 允许录屏后，Spill 拍图标图片时 macOS 会亮约 10 秒的紫色指示器：启动时一次，以后只在有新图标或图标宽度变化时。
+- **只在一台机器上测过。** 构建和测试环境是 macOS 15.6 加一台 16 英寸 MacBook Pro（M3 Max）。macOS 26 没测过。发布版只支持 Apple 芯片。
+- **一次只用一个管理工具。** 不要和 Bartender、Ice、Thaw、Hidden Bar 同时运行。
+
+## 和其他工具比
+
+2026-11-30 根据各项目自己的页面整理。
+
+| | Spill | [Bartender](https://www.macbartender.com) | [Ice](https://github.com/jordanbaird/Ice) / [Thaw](https://github.com/thaw-app/Thaw) | [Hidden Bar](https://github.com/dwarvesf/hidden) |
+|---|---|---|---|---|
+| 价格 | 免费 | 付费（买断或订阅） | 免费 | 免费 |
+| 源码 | 开源（GPL-3.0） | 闭源 | 开源 | 开源（MIT） |
+| 显示被刘海挡住的图标 | 从刘海长出的面板 | 有，Bartender Bar | 有，菜单栏下方的 Ice Bar | 没有，只能隐藏、显示一段 |
+| 拖到刘海上收起 | 有 | 没有 | 没有 | 没有 |
+| 间距、搜索、配置方案、触发条件 | 没有 | 有 | 部分 | 没有 |
+
+想把整条菜单栏细细排布，选 Bartender 或 Ice；只想让刘海别再吞图标，选 Spill。
+
+## 常见问题
+
+**免费吗？** 免费，以 GPL-3.0 开源。
+
+**会往外发数据吗？** 不会。Spill 不联网，没有任何统计。
+
+**为什么要辅助功能权限？** 读图标名字，以及移动、点击图标。Spill 不读其他窗口，也不读键盘输入；录屏权限只用来拍菜单栏图标本身。
+
+**怎么卸载？** 先退出 Spill（右键图标，Quit），所有图标立刻回到菜单栏，再把 Spill.app 扔进废纸篓；用 `brew uninstall --cask --zap spill` 会连设置一起删掉。
+
+**没有刘海能用吗？** 能，只要菜单栏满了就有用。那时面板从 Spill 的图标下面落下。
+
+## 故障排查
+
+- **菜单关了图标还在外面：** 正常情况下菜单关闭一秒内就会收回。如果没有，运行 `spill doctor`，再附上 `spill list` 的输出[提个 issue](https://github.com/realAllenSong/Spill/issues)。
+- **Spill 的图标不见了：** 可能是某个图标正被临时展开，它被挤到了刘海后面，之后会回来。如果一直不回来，退出再打开 Spill。
+- **权限明明给了，Spill 还说没有：** 在「隐私与安全性」的列表里删掉 Spill，再重新添加并重开 Spill。
 
 ## 从源码构建
 
-需要 macOS 15 和 Swift 6 工具链（Xcode 16 或更新）。
+需要 macOS 15 和 Swift 6 工具链（Xcode 16 及以上）。
 
 ```sh
 git clone https://github.com/realAllenSong/Spill.git
 cd Spill
-swift build              # 调试构建
 swift test               # SpillCore 的单元测试
-scripts/build-app.sh     # 发布构建并签名：build/Spill.app
+scripts/build-app.sh     # 发布版构建并签名：build/Spill.app
 ```
 
-钥匙串里有 Apple Development 证书时，脚本用它签名，这样权限在重新构建后依然有效。只用临时签名（ad-hoc）的话，每次构建后 macOS 都会忘掉这些权限。
-
-欢迎贡献，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+钥匙串里有 Apple Development 证书时，脚本会用它签名，这样重新构建后权限不会丢。详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 致谢
 
-Spill 沿用了 [Ice](https://github.com/jordanbaird/Ice) 和它的分支 [Thaw](https://github.com/thaw-app/Thaw) 挪动图标的做法，两者都是 GPL-3.0：找到状态栏图标的窗口，拍下窗口自己的图像，用 Command 拖动加一次点击把图标带进视野。这些环节是读它们的代码学来的。详见 [NOTICE](NOTICE)。
+Spill 移动图标的办法沿用了 [Ice](https://github.com/jordanbaird/Ice) 和它持续维护的分支 [Thaw](https://github.com/thaw-app/Thaw)：找到状态栏图标的窗口、读取窗口自己的图像、用一次 Command 拖动加一次点击把图标挪进视野。详见 [NOTICE](NOTICE)。
 
 ## 许可证
 
-Spill 以 [GPL-3.0](LICENSE) 开源。联系邮箱：song@entropinia.com。
+GPL-3.0。你可以使用、修改、分享 Spill；如果分发修改后的版本，需要以同样的许可证公开它的源码。联系：song@entropinia.com。
 
 © realAllenSong

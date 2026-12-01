@@ -6,7 +6,11 @@
 
 <p align="center">
   Every menu bar item on a notched MacBook, one click away.<br/>
-  Items that do not fit are laid out under the camera and never drawn. Spill lists them in a small panel and opens each one as if there were no notch.
+  Items that do not fit are laid out under the camera and never drawn. Spill grows a small panel out of the notch with those items, and opens each one as if there were no notch.
+</p>
+
+<p align="center">
+  <b>29 MB of memory and 0.17% CPU at idle, with 27 menu bar items</b> (<a href="evals/README.md">how it was measured</a>)
 </p>
 
 <p align="center">
@@ -15,113 +19,162 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="GPL-3.0 License" /></a>
-  <img src="https://img.shields.io/badge/platform-macOS-brightgreen" alt="Platform: macOS" />
+  <img src="https://img.shields.io/badge/platform-macOS%2015%2B-brightgreen" alt="Platform: macOS 15 or later" />
   <a href="https://github.com/realAllenSong/Spill/releases/latest"><img src="https://img.shields.io/github/v/release/realAllenSong/Spill?color=orange" alt="Latest release" /></a>
-  <img src="https://img.shields.io/badge/status-pre--release-lightgrey" alt="Status: pre-release" />
+  <img src="https://img.shields.io/badge/Swift-6-F05138" alt="Swift 6" />
 </p>
 
 <p align="center">
-  <img src="assets/hero.png" width="760" alt="Spill's icon in the last slot before the notch, and the panel that drops down from it listing the items that are tucked away" />
-  <br/><sub>This is Spill's own interface, rendered by <code>spill render</code>.</sub>
+  <img src="assets/hero.png" width="760" alt="A MacBook menu bar with the notch in the middle; a black panel has grown out of the notch and lists five tucked-away items" />
+  <br/><sub>Spill's real interface, drawn by <code>spill render --island --demo</code>; the five items are generic samples, the menu bar around it is a mock-up.</sub>
 </p>
 
 ---
 
-Spill is a menu bar app for MacBooks with a notch. When the menu bar has more items than fit, macOS lays the extra ones out under the camera housing and never draws them. Spill puts its icon in the last slot before the notch. Click it and a small paper-coloured panel drops down with the items that are tucked away. Click one and its menu opens where it normally would.
+Spill is a menu bar app for MacBooks with a notch. When the menu bar has more items than fit, macOS puts the extra ones under the camera housing and never draws them. Spill sits in the first slot right of the notch. Click it, or click the notch itself, and a black panel grows out of the notch with the items that are tucked away. Click one and its menu opens where it normally would. It is a small alternative to Bartender, Ice and Hidden Bar that does one thing.
 
-It also works on any display where the menu bar is full. Everything stays on your Mac: no network access, no telemetry, no account.
+Everything stays on your Mac: no network access, no telemetry, no account.
 
-Spill is pre-release (version 0.2.0). It was built and tested on macOS 15.6 with a 14-inch MacBook Pro; see [Requirements and limits](#requirements-and-limits).
+## What's in 0.2.0
 
-The interface is quiet on purpose: warm paper, near-black ink and one terracotta accent. The mark is a black pill, the notch grown, with menu bar items tumbling out of it.
+The first public release.
+
+- **The notch opens.** On a notched MacBook the panel grows out of the notch, the way an island would. On a display without a notch it drops from Spill's icon.
+- **Drag in, drag out.** Command-drag any menu bar item onto the notch: it opens to take it and closes again. Drag a tile out of the panel up into the menu bar to put it back.
+- **Three states per item:** Menu bar, Spill (tucked, one click away) or Hidden (tucked and not listed).
+- **Small:** 29 MB of memory and 0.17% CPU at idle on the test machine. See [evals](evals/README.md).
+
+Details in the [CHANGELOG](CHANGELOG.md).
 
 ## What it does
 
-Each menu bar item is in one of three states. You set them on the **Items** page of Settings.
+Each menu bar item is in one of three states. Set them on the **Items** page of Settings, or by dragging.
 
 | State | What happens |
 |-------|--------------|
 | **Menu bar** | The item stays in the menu bar. |
-| **Spill** | The item is tucked away. One click on Spill's icon lists it in the panel. |
+| **Spill** | The item is tucked away. One click on the notch or on Spill's icon lists it. |
 | **Hidden** | The item is tucked away and not listed in the panel either. |
 
-The panel lists only the items that are tucked away. It never repeats the ones you can already see. Clock and Control Center are locked in the menu bar by macOS, so they always stay there.
-
-Besides Spill's icon, you can open the panel by clicking the notch or by pressing **Control-Option-Space**.
+The panel lists only the items that are tucked away. It never repeats the ones you can already see. The clock and Control Center are locked in the menu bar by macOS, so they always stay there.
 
 <p align="center">
-  <img src="assets/settings.png" width="560" alt="Spill's Settings window, Items page: every menu bar item with a Menu bar, Spill or Hidden switch" />
-  <br/><sub>Settings, Items page (sample items). Put the ones you use rarely in Spill, hide the ones you never want to see. "Menu bar" puts an item back where it was.</sub>
+  <img src="assets/drag.png" width="600" alt="An item Command-dragged from the menu bar toward the notch, which has opened into a small black panel saying Drop it here" />
+  <br/><sub>Command-drag an item onto the notch to tuck it away (drawn by <code>spill render --mouth --island</code>).</sub>
 </p>
+
+<p align="center">
+  <img src="assets/settings.png" width="520" alt="Spill's Settings window, Items page: every menu bar item with a Menu bar, Spill or Hidden switch" />
+  <br/><sub>Settings, Items page (sample items). "Menu bar" puts an item back where it was.</sub>
+</p>
+
+It also covers a display without a notch whose menu bar is full, such as an external monitor with a long app menu. There the panel drops from Spill's icon instead ([picture](assets/popover.png)).
+
+Spill keeps itself right without being asked. When an app restarts and its item comes back, when a display is connected or the Mac wakes, it checks the menu bar and tucks or returns items as you set them. The check costs a few milliseconds and skips everything when nothing has moved.
 
 ## Install
 
-With Homebrew (once the first release is out):
+With Homebrew:
 
 ```sh
 brew install --cask realallensong/tap/spill
 ```
 
-Or download the zip from [Releases](https://github.com/realAllenSong/Spill/releases/latest), unzip it, move **Spill.app** to your Applications folder and open it. Move it before you turn on Open at login, which works only from Applications.
+Or download `Spill-<version>.zip` from [Releases](https://github.com/realAllenSong/Spill/releases/latest), unzip it, move **Spill.app** to your Applications folder and open it. The app is signed with a Developer ID and notarized by Apple.
+
+Requirements: macOS 15 (Sequoia) or later, Apple silicon.
 
 ## First run
 
-Spill has no Dock icon. It lives in the menu bar. Three things to do the first time:
+Spill has no Dock icon. It lives in the menu bar. The first time:
 
-1. **Quit Bartender, Ice, Thaw or Hidden Bar** if one is running. They move the same items, and two apps moving the same items will fight over positions.
-2. **Allow Accessibility.** This is required. Spill reads each item's name through it and uses it to open items.
+1. **Quit Bartender, Ice, Thaw or Hidden Bar** if one is running. They move the same items, and two apps moving the same items fight over positions.
+2. **Allow Accessibility.** Required. Spill reads each item's name through it and uses it to move and open items.
 3. **Allow Screen Recording** (optional). Spill uses it to take each item's picture. Without it the panel shows the app's icon instead.
 
-You grant both permissions yourself, in System Settings, Privacy & Security. When one is missing, the panel and Settings, General say so, with a button that opens the right pane. If macOS asks, quit and reopen Spill after you turn one on.
+You grant both in System Settings, Privacy & Security. When one is missing, the panel and Settings, General say so, with a button that opens the right pane.
 
 ## Use
 
-- **Open the panel:** click Spill's icon, click the notch, or press Control-Option-Space.
-- **Open an item:** click it. Its menu or window appears where it normally would.
+- **Open the panel:** click the notch, click Spill's icon, or press Control-Option-Space.
+- **Open an item:** click it. Spill moves it into the menu bar for as long as its menu or popover is open, then tucks it away again.
 - **Right-click** an item to send it a right click, for apps that keep a second menu there.
-- **Close the panel:** press Esc, or click anywhere else.
-- **Settings:** right-click Spill's icon and choose Settings. The Items page sets each item to Menu bar, Spill or Hidden. General has click the notch to open, open at login and the permissions. About shows the version and the project links.
+- **Tuck an item:** Command-drag it from the menu bar onto the notch (or onto Spill's icon on another display).
+- **Put an item back:** drag its tile out of the panel up into the menu bar, or set it to Menu bar in Settings.
+- **Close the panel:** press Esc, click the notch again, or click anywhere else.
+- **Settings:** right-click Spill's icon. Items sets each item's state. General has click the notch to open, open at login and the permissions.
 
-## Command line
+## Command line and agents
 
-The app binary is also the command line tool. To put it on your PATH:
+The app binary is also the command line tool:
 
 ```sh
 ln -sf /Applications/Spill.app/Contents/MacOS/Spill ~/.local/bin/spill
 ```
 
 ```sh
-spill list [--json]                  # every menu bar item: window id, app, name, frame, state
+spill list [--json]                  # every menu bar item: window id, app, name, frame, state, placement
 spill show                           # open the panel
 spill settings                       # open Settings
 spill login on|off|status            # open Spill at login
 spill click <id|name> [--right]      # open an item's menu as if you had clicked it
 spill place <id|name> menubar|spill|hidden [--before <id|name>]   # choose where an item lives
 spill doctor [--json]                # permissions and other bar managers
-spill render out.png [--panel|--settings] [--page items|general|about] [--light|--dark] [--demo]
+spill render out.png [--panel|--settings|--mouth] [--island] [--light|--dark] [--demo]
 ```
 
-- An item's `state` is `visible`, `behindNotch` or `hidden`.
-- `list`, `doctor` and `render` run in the calling process, so they report your terminal's permissions. `show`, `settings` and `click` are carried out by the running app with its own.
-- `spill render` draws Spill's own interface to a PNG without putting anything on screen. The picture at the top of this page was made that way.
-- Coding agents can use it too: see [skill/SKILL.md](skill/SKILL.md).
+- An item's `state` is `visible`, `behindNotch` or `hidden`; its placement is `menuBar`, `spill` or `hidden`.
+- `list`, `doctor` and `render` run in the calling process, so they report your terminal's permissions. `show`, `settings`, `click` and `place` are carried out by the running app with its own.
+- `spill render` draws Spill's own interface to a PNG without putting anything on screen. Every picture on this page was made that way.
+- Coding agents (Claude Code, Codex) can use it through [skill/SKILL.md](skill/SKILL.md).
 
 ## How it works
 
-- **Finding items.** Every status item is a window at the status window level. Spill reads the window list and compares each window's frame with the notch rectangle. Names come from each app's Accessibility `AXExtrasMenuBar`.
-- **Pictures.** `CGWindowListCreateImageFromArray` reads a window's own backing store, so it works for windows that are off screen. It needs Screen Recording. Without it, Spill shows app icons.
-- **Opening a tucked-away item.** Spill moves it into the visible stretch with a synthetic Command-drag, the same mechanism Ice, Thaw and Bartender use. It clicks the item so its menu opens in the normal place, then moves it back once the menu closes. The pointer is hidden for the few milliseconds this takes and put back where it was.
-- **Spill and Hidden items.** They are tucked to the left of an invisible divider, a status item 10 000 pt wide, which pushes them off screen. Before it closes the divider Spill checks that the divider sits left of every item you want to keep, and after closing it checks again: if an item you wanted visible went with it, the divider opens at once. Quitting Spill removes the divider, and everything comes back.
+- **Finding items.** Every status item is a window at the status window level. Spill reads the window list and compares each frame with the notch rectangle from `NSScreen`. Names come from each app's Accessibility `AXExtrasMenuBar`.
+- **Tucking.** Items set to Spill or Hidden sit left of an invisible divider, a status item 10 000 pt wide that pushes them off screen. Before and after closing the divider Spill checks that nothing you want visible went with it, and opens it again if something did. Quitting Spill removes the divider, and everything comes back.
+- **Opening a tucked item.** Spill moves it into the visible stretch with a synthetic Command-drag, the mechanism Ice, Thaw and Bartender use, and clicks it, so its menu opens in its normal place. While a menu or popover is open the item stays; once it closes, the item goes back. The pointer is never hidden and ends where you left it.
+- **Pictures.** `CGWindowListCreateImageFromArray` reads a window's own backing store, so it works for windows that are off screen. Each item is captured once and again only when its width changes or after 30 minutes, because macOS shows its "Screen Recording is in use" indicator for a few seconds after every capture.
 
-## Requirements and limits
+## What you give up
 
-- macOS 15 (Sequoia) or later. Built and tested on macOS 15.6 with a 14-inch MacBook Pro. macOS 26 is untested.
-- Accessibility is required. Screen Recording is optional.
-- Do not run Spill together with Bartender, Ice, Thaw or Hidden Bar.
-- Clock and Control Center cannot be moved.
-- If there is no room to bring an item into view, Spill presses it where it is, and its menu may open under the notch.
-- Pre-release software. Expect rough edges, and please report them: see [CONTRIBUTING.md](CONTRIBUTING.md).
-- Local only. Spill makes no network connections and sends no telemetry.
+- **An item has to be in the menu bar to open its menu.** macOS gives menus no other way to open, so a tucked item appears in the menu bar while its menu is open. Spill's own icon may slide under the notch during that time and comes back afterwards.
+- **No room, no move.** If the menu bar is so full that nothing fits right of the notch, Spill presses the item where it is and its menu may open under the notch.
+- **Accessibility is required.** Without it Spill can list items but not move or open them.
+- **The recording indicator.** With Screen Recording allowed, macOS shows its purple indicator for about 10 seconds when Spill takes pictures: at launch, and when an item appears or changes width.
+- **Measured on one machine.** Built and tested on macOS 15.6 with a 16-inch MacBook Pro (M3 Max). macOS 26 is untested. The release build is Apple silicon only.
+- **One manager at a time.** Do not run Spill together with Bartender, Ice, Thaw or Hidden Bar.
+
+## Compared with other tools
+
+Checked 2026-11-30 on each project's own page.
+
+| | Spill | [Bartender](https://www.macbartender.com) | [Ice](https://github.com/jordanbaird/Ice) / [Thaw](https://github.com/thaw-app/Thaw) | [Hidden Bar](https://github.com/dwarvesf/hidden) |
+|---|---|---|---|---|
+| Price | Free | Paid (one-time or subscription) | Free | Free |
+| Source | Open (GPL-3.0) | Closed | Open | Open (MIT) |
+| Shows items hidden by the notch | Panel grown out of the notch | Yes, Bartender Bar | Yes, Ice Bar under the menu bar | No, it hides and shows a section |
+| Drag onto the notch to tuck | Yes | No | No | No |
+| Spacing, search, profiles, triggers | No | Yes | Some | No |
+
+Pick Bartender or Ice if you want to arrange the whole menu bar in detail. Pick Spill if you want the notch to stop eating items and nothing else.
+
+## FAQ
+
+**Is it free?** Yes, and open source under the GPL-3.0.
+
+**Does it send anything anywhere?** No. Spill makes no network connections and has no telemetry.
+
+**Why does it need Accessibility?** To read each item's name and to move and click items. Spill does not read other windows or keystrokes; Screen Recording is used only for the pictures of the menu bar items themselves.
+
+**How do I uninstall it?** Quit Spill (right-click its icon, Quit). Every item comes back to the menu bar at once. Then move Spill.app to the Trash; `brew uninstall --cask --zap spill` also removes its settings.
+
+**Does it work without a notch?** Yes, on any display whose menu bar is full. There the panel drops from Spill's icon.
+
+## Troubleshooting
+
+- **An item stays out after its menu closed:** it goes back within a second of the menu closing; if it does not, run `spill doctor` and [open an issue](https://github.com/realAllenSong/Spill/issues) with the output of `spill list`.
+- **Spill's icon is missing:** it may be under the notch while an item is shown; it comes back after. If not, quit and reopen Spill.
+- **The permissions look granted but Spill says they are missing:** remove Spill from the list in Privacy & Security, add it again and reopen Spill.
 
 ## Build from source
 
@@ -130,21 +183,18 @@ You need macOS 15 and a Swift 6 toolchain (Xcode 16 or later).
 ```sh
 git clone https://github.com/realAllenSong/Spill.git
 cd Spill
-swift build              # debug build
 swift test               # unit tests for SpillCore
 scripts/build-app.sh     # release build, signed: build/Spill.app
 ```
 
-The script signs with an Apple Development certificate when your keychain has one, so the permissions survive rebuilds. With ad-hoc signing, macOS forgets them after each build.
-
-Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+The script signs with an Apple Development certificate when your keychain has one, so permissions survive rebuilds. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 
-Spill follows the item-moving approach of [Ice](https://github.com/jordanbaird/Ice) and its maintained fork [Thaw](https://github.com/thaw-app/Thaw), both GPL-3.0: finding status item windows, capturing a window's own image, and bringing an item into view with a Command-drag and a click. Reading their code is how those parts were learned. See [NOTICE](NOTICE).
+Spill follows the item-moving approach of [Ice](https://github.com/jordanbaird/Ice) and its maintained fork [Thaw](https://github.com/thaw-app/Thaw): finding status item windows, capturing a window's own image, and bringing an item into view with a Command-drag and a click. See [NOTICE](NOTICE).
 
 ## License
 
-Spill is open source under the [GPL-3.0](LICENSE). Contact: song@entropinia.com.
+GPL-3.0. You may use, change and share Spill; if you distribute a changed version, you share its source under the same licence. Contact: song@entropinia.com.
 
 © realAllenSong

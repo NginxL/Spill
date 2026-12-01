@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#171512" media="(prefers-color-scheme: dark)" />
 
   <title>Spill · Menu bar items behind the notch, one click away</title>
-  <meta name="description" content="Spill is an open-source menu bar app for notched MacBooks. Items that do not fit are laid out under the camera and never drawn. Spill lists them in a small panel and opens each one as if there were no notch. Local only. Pre-release." />
+  <meta name="description" content="Spill is an open-source menu bar app for notched MacBooks. Items that do not fit are laid out under the camera and never drawn. Spill grows a small panel out of the notch with them and opens each one as if there were no notch. Local only." />
   <link rel="canonical" href="https://realallensong.github.io/Spill/" />
   <meta name="robots" content="index, follow" />
 
@@ -18,13 +18,13 @@
   <meta property="og:locale" content="en_US" />
   <meta property="og:locale:alternate" content="zh_CN" />
   <meta property="og:title" content="Spill: every menu bar item on a notched MacBook, one click away" />
-  <meta property="og:description" content="Spill lists the menu bar items the notch covers in a small panel and opens each one as if there were no notch. Open source, local only, pre-release." />
+  <meta property="og:description" content="Spill lists the menu bar items the notch covers in a small panel and opens each one as if there were no notch. Open source, local only." />
   <meta property="og:image" content="https://realallensong.github.io/Spill/assets/hero.png" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Spill: every menu bar item on a notched MacBook, one click away" />
-  <meta name="twitter:description" content="Open-source menu bar app for notched MacBooks. Local only, pre-release." />
+  <meta name="twitter:description" content="Open-source menu bar app for notched MacBooks. Local only." />
   <meta name="twitter:image" content="https://realallensong.github.io/Spill/assets/hero.png" />
 
   <link rel="icon" type="image/png" href="assets/icon.png" />
@@ -39,7 +39,7 @@
     "operatingSystem": "macOS 15 or later",
     "applicationCategory": "UtilitiesApplication",
     "applicationSubCategory": "Menu bar",
-    "description": "Spill is an open-source menu bar app for notched MacBooks. Menu bar items that do not fit are laid out under the camera and never drawn. Spill lists them in a small panel and opens each one as if there were no notch. It runs locally, with no network access, telemetry or account. Pre-release.",
+    "description": "Spill is an open-source menu bar app for notched MacBooks. Menu bar items that do not fit are laid out under the camera and never drawn. Spill grows a small panel out of the notch with them and opens each one as if there were no notch. It runs locally, with no network access, telemetry or account.",
     "softwareVersion": "0.2.0",
     "url": "https://realallensong.github.io/Spill/",
     "downloadUrl": "https://github.com/realAllenSong/Spill/releases/latest",
@@ -79,7 +79,7 @@
       {
         "@type": "Question",
         "name": "Which versions of macOS does Spill support?",
-        "acceptedAnswer": {"@type": "Answer", "text": "macOS 15 (Sequoia) or later. It was built and tested on macOS 15.6 with a 14-inch MacBook Pro. macOS 26 is untested."}
+        "acceptedAnswer": {"@type": "Answer", "text": "macOS 15 (Sequoia) or later. It was built and tested on macOS 15.6 with a 16-inch MacBook Pro (M3 Max). macOS 26 is untested."}
       },
       {
         "@type": "Question",
@@ -346,22 +346,22 @@
   <div id="top" aria-hidden="true"></div>
   <main id="main">
     <section class="hero wrap">
-      <p class="eyebrow"><i class="seal"></i><span data-i18n="hero.eyebrow">Menu bar app for notched MacBooks · pre-release</span></p>
+      <p class="eyebrow"><i class="seal"></i><span data-i18n="hero.eyebrow">Menu bar app for notched MacBooks · open source</span></p>
       <h1><span data-i18n="hero.h1a">Every menu bar item.</span><em data-i18n="hero.h1b">Even the ones behind the notch.</em></h1>
       <div class="hero-row">
-        <p class="lede" data-i18n="hero.lede">On a notched MacBook, menu bar items that do not fit are laid out under the camera and never drawn. Spill lists them in a small panel. Click one and its menu opens where it normally would, as if there were no notch.</p>
+        <p class="lede" data-i18n="hero.lede">On a notched MacBook, menu bar items that do not fit are laid out under the camera and never drawn. Spill grows a small panel out of the notch with those items. Click one and its menu opens where it normally would, as if there were no notch.</p>
         <div class="cta">
           <div class="cta-btns">
             <a class="btn btn-ink" href="https://github.com/realAllenSong/Spill/releases/latest" rel="noopener"><span data-i18n="hero.dl">Download</span></a>
             <a class="btn btn-line" href="https://github.com/realAllenSong/Spill" rel="noopener"><span data-i18n="hero.src">Read the source</span></a>
           </div>
           <div class="code"><code>brew install --cask realallensong/tap/spill</code><button type="button" class="copy" data-copy data-i18n="copy">Copy</button></div>
-          <p class="fine" data-i18n="hero.fine">Pre-release 0.2.0 · macOS 15 or later · GPL-3.0. The Homebrew line works once the first release is published.</p>
+          <p class="fine" data-i18n="hero.fine">Version 0.2.0 · macOS 15 or later · Apple silicon · GPL-3.0 · 29 MB of memory, 0.17% CPU at idle.</p>
         </div>
       </div>
       <figure class="shot">
-        <div class="shot-frame"><img src="assets/hero.png" width="1520" height="950" alt="Spill: the panel that lists the menu bar items tucked away behind the notch, and its Settings window" data-i18n-alt="hero.alt" onerror="this.closest('figure').hidden=true" /></div>
-        <figcaption data-i18n="hero.cap">This is Spill's own interface, rendered by <code>spill render</code>.</figcaption>
+        <div class="shot-frame"><img src="assets/hero.png" width="1520" height="410" alt="A black panel grown out of the MacBook notch, listing five tucked-away menu bar items" data-i18n-alt="hero.alt" onerror="this.closest('figure').hidden=true" /></div>
+        <figcaption data-i18n="hero.cap">Spill's real interface with generic sample items, drawn by <code>spill render --island --demo</code>; the menu bar around it is a mock-up.</figcaption>
       </figure>
     </section>
 
@@ -369,7 +369,7 @@
       <div class="wrap">
         <p class="eyebrow"><i class="seal"></i><span data-i18n="what.eyebrow">What it does</span></p>
         <h2 id="what-h" data-i18n="what.h2">The panel lists what the notch covers.</h2>
-        <p class="sub" data-i18n="what.p">Spill puts its icon in the last slot before the notch. Click it and a small paper-coloured panel drops down with the items that are tucked away. It never repeats the ones you can already see.</p>
+        <p class="sub" data-i18n="what.p">Spill sits in the first slot right of the notch. Click it, or the notch itself, and a black panel grows out of the notch with the items that are tucked away. It never repeats the ones you can already see. Command-drag an item onto the notch to tuck it; drag a tile back up to return it.</p>
 
         <figure class="sch">
           <div role="img" aria-label="A notched menu bar with Spill's icon next to the notch and a panel below it listing three tucked-away items." data-i18n-aria="sch.aria">
@@ -404,7 +404,7 @@
             <div class="k">Homebrew</div>
             <div class="v">
               <div class="code"><code>brew install --cask realallensong/tap/spill</code><button type="button" class="copy" data-copy data-i18n="copy">Copy</button></div>
-              <p data-i18n="inst.brew.p">Available once the first release is out.</p>
+              
             </div>
           </div>
           <div class="row">
@@ -453,7 +453,7 @@ spill render out.png [--panel|--settings] [--page items|general|about] [--light|
         <dl class="rows">
           <div class="row"><dt data-i18n="how.1t">Finding items</dt><dd data-i18n="how.1d">Every status item is a window at the status window level. Spill reads the window list and compares each window's frame with the notch rectangle. Names come from each app's Accessibility <code>AXExtrasMenuBar</code>.</dd></div>
           <div class="row"><dt data-i18n="how.2t">Pictures</dt><dd data-i18n="how.2d"><code>CGWindowListCreateImageFromArray</code> reads a window's own backing store, so it works for windows that are off screen. It needs Screen Recording. Without it, Spill shows app icons.</dd></div>
-          <div class="row"><dt data-i18n="how.3t">Opening an item</dt><dd data-i18n="how.3d">Spill moves a tucked-away item into the visible stretch with a synthetic Command-drag, the same mechanism Ice, Thaw and Bartender use. It clicks the item so its menu opens in the normal place, then moves it back once the menu closes. The pointer is hidden for the few milliseconds this takes and put back where it was.</dd></div>
+          <div class="row"><dt data-i18n="how.3t">Opening an item</dt><dd data-i18n="how.3d">Spill moves a tucked-away item into the visible stretch with a synthetic Command-drag, the same mechanism Ice, Thaw and Bartender use. It clicks the item so its menu opens in the normal place, keeps it there while the menu or popover is open, and moves it back once it closes. The pointer is never hidden.</dd></div>
           <div class="row"><dt data-i18n="how.4t">Spill and Hidden</dt><dd data-i18n="how.4d">Items in these states are tucked to the left of an invisible divider, a status item 10 000 pt wide, which pushes them off screen.</dd></div>
         </dl>
       </div>
@@ -464,12 +464,12 @@ spill render out.png [--panel|--settings] [--page items|general|about] [--light|
         <p class="eyebrow"><i class="seal"></i><span data-i18n="lim.eyebrow">Requirements and limits</span></p>
         <h2 id="lim-h" data-i18n="lim.h2">What to know before you try it.</h2>
         <ul class="plain">
-          <li data-i18n="lim.1">macOS 15 (Sequoia) or later. Built and tested on macOS 15.6 with a 14-inch MacBook Pro. macOS 26 is untested.</li>
+          <li data-i18n="lim.1">macOS 15 (Sequoia) or later. Built and tested on macOS 15.6 with a 16-inch MacBook Pro (M3 Max). macOS 26 is untested.</li>
           <li data-i18n="lim.2">Accessibility is required. Screen Recording is optional.</li>
           <li data-i18n="lim.3">Do not run Spill together with Bartender, Ice, Thaw or Hidden Bar.</li>
           <li data-i18n="lim.4">Clock and Control Center cannot be moved.</li>
           <li data-i18n="lim.5">If there is no room to bring an item into view, Spill presses it where it is, and its menu may open under the notch.</li>
-          <li data-i18n="lim.6">Pre-release software. Expect rough edges, and please report them.</li>
+          <li data-i18n="lim.6">First public release. Expect rough edges, and please report them.</li>
           <li data-i18n="lim.7">Local only. Spill makes no network connections and sends no telemetry.</li>
         </ul>
       </div>
@@ -484,7 +484,7 @@ spill render out.png [--panel|--settings] [--page items|general|about] [--light|
           <details><summary data-i18n="q2">Does Spill send anything off my Mac?</summary><p data-i18n="a2">No. Spill is local only: it makes no network connections, sends no telemetry and has no account.</p></details>
           <details><summary data-i18n="q3">Why does Spill need Accessibility?</summary><p data-i18n="a3">Spill reads each item's name from the app's Accessibility menu bar entry (<code>AXExtrasMenuBar</code>) and uses Accessibility to open items. Screen Recording is optional: it lets Spill show each item's real picture instead of the app's icon. You grant both yourself in System Settings.</p></details>
           <details><summary data-i18n="q4">How is Spill different from Bartender, Ice and Thaw?</summary><p data-i18n="a4">Those are general menu bar managers. Spill does one job: it lists what the notch covers and opens it. It moves items with the same Command-drag mechanism that Ice and Thaw use, so do not run it alongside them.</p></details>
-          <details><summary data-i18n="q5">Which versions of macOS does Spill support?</summary><p data-i18n="a5">macOS 15 (Sequoia) or later. It was built and tested on macOS 15.6 with a 14-inch MacBook Pro. macOS 26 is untested.</p></details>
+          <details><summary data-i18n="q5">Which versions of macOS does Spill support?</summary><p data-i18n="a5">macOS 15 (Sequoia) or later. It was built and tested on macOS 15.6 with a 16-inch MacBook Pro (M3 Max). macOS 26 is untested.</p></details>
           <details><summary data-i18n="q6">What is the license?</summary><p data-i18n="a6">Spill is open source under the GPL-3.0. The source is on GitHub.</p></details>
         </div>
       </div>
@@ -513,17 +513,17 @@ spill render out.png [--panel|--settings] [--page items|general|about] [--light|
       var ZH = {
         "skip": "跳到正文",
         "nav.what": "它做什么", "nav.install": "安装", "nav.cli": "命令行", "nav.how": "原理", "nav.faq": "常见问题",
-        "hero.eyebrow": "给带刘海 MacBook 用的菜单栏应用 · 预发布",
+        "hero.eyebrow": "给带刘海 MacBook 用的菜单栏应用 · 开源",
         "hero.h1a": "每一个菜单栏图标。",
         "hero.h1b": "包括刘海后面的那些。",
-        "hero.lede": "带刘海的 MacBook 上，菜单栏放不下的图标会被排到摄像头下面，从来没画出来过。Spill 把它们列进一个小面板。点一下，菜单就在平时的位置打开，像没有刘海一样。",
+        "hero.lede": "带刘海的 MacBook 上，菜单栏放不下的图标会被排到摄像头下面，从来没画出来过。Spill 从刘海里长出一个小面板，把它们列出来。点一下，菜单就在平时的位置打开，像没有刘海一样。",
         "hero.dl": "下载", "hero.src": "看源码", "copy": "复制",
-        "hero.fine": "预发布 0.2.0 · macOS 15 或更新 · GPL-3.0。第一个版本发布后，Homebrew 这行命令才能用。",
-        "hero.alt": "Spill：列出刘海后面被收起的菜单栏图标的面板，以及它的设置窗口",
-        "hero.cap": "图中是 Spill 自己的界面，由 <code>spill render</code> 渲染而成。",
+        "hero.fine": "版本 0.2.0 · macOS 15 或更新 · Apple 芯片 · GPL-3.0 · 内存 29 MB，闲置 CPU 0.17%。",
+        "hero.alt": "从 MacBook 刘海里长出的黑色面板，列出五个被收起的菜单栏图标",
+        "hero.cap": "面板是 Spill 的真实界面（示例图标），由 <code>spill render --island --demo</code> 画出；周围的菜单栏是示意图。",
         "what.eyebrow": "它做什么",
         "what.h2": "面板列出刘海盖住的图标。",
-        "what.p": "Spill 的图标放在刘海前的最后一格。点它，一个纸色的小面板落下来，里面只有被收起的图标。已经看得见的，不会再列一遍。",
+        "what.p": "Spill 待在刘海右边第一格。点它，或直接点刘海，一个黑色面板从刘海里长出来，里面只有被收起的图标，看得见的不会再列一遍。按住 Command 把图标拖到刘海上就收起；把面板里的图标往上拖就放回。",
         "sch.aria": "带刘海的菜单栏：Spill 的图标紧挨刘海，下方的面板列出三个被收起的图标。",
         "sch.cap": "示意图，不是截图。放得下的图标画在菜单栏里，放不下的在刘海下面。赤陶色的是 Spill 的图标，在刘海前的最后一格。",
         "s1.n": "Menu bar（菜单栏）", "s1.p": "图标留在菜单栏里。",
@@ -532,7 +532,7 @@ spill render out.png [--panel|--settings] [--page items|general|about] [--light|
         "what.note": "每个图标的状态，在设置的 Items 页里选。时钟和控制中心由 macOS 固定在菜单栏里。除了点 Spill 的图标，点一下刘海，或按 <kbd>Control-Option-Space</kbd>，也能打开面板。",
         "inst.eyebrow": "安装",
         "inst.h2": "装好，再允许两项权限。",
-        "inst.brew.p": "第一个版本发布后可用。",
+        "inst.brew.p": "",
         "inst.dl.t": "下载",
         "inst.dl.p": "到 <a href=\"https://github.com/realAllenSong/Spill/releases/latest\" rel=\"noopener\">Releases</a> 下载 zip，解压，把 <b>Spill.app</b> 放进“应用程序”文件夹。想开启“登录时打开”（Open at login），先做这一步，这个开关只在“应用程序”里有效。",
         "inst.first.t": "第一次运行",
@@ -553,17 +553,17 @@ spill render out.png [--panel|--settings] [--page items|general|about] [--light|
         "how.2t": "图标的图片",
         "how.2d": "<code>CGWindowListCreateImageFromArray</code> 读取窗口自己的后备存储，所以屏幕外的窗口也能拍。它需要“屏幕录制”权限。没有权限时，Spill 显示应用图标。",
         "how.3t": "打开一个图标",
-        "how.3d": "Spill 用一次合成的 Command 拖动，把被收起的图标挪进看得见的那一段，这是 Ice、Thaw 和 Bartender 用的同一种机制。接着点击它，菜单就在正常的位置打开，菜单关闭后再把它挪回去。这几毫秒里指针会被隐藏，事后放回原处。",
+        "how.3d": "Spill 用一次合成的 Command 拖动，把被收起的图标挪进看得见的那一段，这是 Ice、Thaw 和 Bartender 用的同一种机制。接着点击它，菜单就在正常的位置打开，菜单或弹窗开着时它留在原处，关闭后再把它挪回去。鼠标指针从不隐藏。",
         "how.4t": "Spill 和 Hidden",
         "how.4d": "这两种状态的图标被收起在一个看不见的分隔符左边。那是一个 10 000 pt 宽的状态栏图标，把左边的图标推到屏幕之外。",
         "lim.eyebrow": "系统要求与限制",
         "lim.h2": "试之前，先知道这些。",
-        "lim.1": "macOS 15（Sequoia）或更新。构建和测试环境是 macOS 15.6 加一台 14 英寸 MacBook Pro。macOS 26 没有测试过。",
+        "lim.1": "macOS 15（Sequoia）或更新。构建和测试环境是 macOS 15.6 加一台 16 英寸 MacBook Pro（M3 Max）。macOS 26 没有测试过。",
         "lim.2": "“辅助功能”必需，“屏幕录制”可选。",
         "lim.3": "不要和 Bartender、Ice、Thaw 或 Hidden Bar 同时运行。",
         "lim.4": "时钟和控制中心挪不动。",
         "lim.5": "如果没有空位把图标挪进视野，Spill 会在原地按它，菜单可能在刘海下面打开。",
-        "lim.6": "预发布软件，难免有毛边，欢迎反馈。",
+        "lim.6": "第一个公开版本，难免有毛边，欢迎反馈。",
         "lim.7": "只在本机运行。Spill 不建立网络连接，也不发送任何统计。",
         "faq.eyebrow": "常见问题",
         "faq.h2": "大家常问的几个问题。",
@@ -571,7 +571,7 @@ spill render out.png [--panel|--settings] [--page items|general|about] [--light|
         "q2": "Spill 会把东西发出我的 Mac 吗？", "a2": "不会。Spill 只在本机运行：不建立网络连接，不发送统计，也没有账号。",
         "q3": "为什么需要“辅助功能”？", "a3": "Spill 从各个应用的辅助功能菜单栏条目（<code>AXExtrasMenuBar</code>）读出图标的名字，也靠辅助功能打开图标。“屏幕录制”是可选的：有了它，Spill 能显示每个图标的真实图片，而不是应用图标。两项权限都由你自己在系统设置里授予。",
         "q4": "和 Bartender、Ice、Thaw 有什么不同？", "a4": "它们是通用的菜单栏管理工具。Spill 只做一件事：列出刘海盖住的图标，并把它们打开。它挪图标用的是和 Ice、Thaw 相同的 Command 拖动机制，所以不要同时运行。",
-        "q5": "支持哪些 macOS 版本？", "a5": "macOS 15（Sequoia）或更新。构建和测试环境是 macOS 15.6 加一台 14 英寸 MacBook Pro。macOS 26 没有测试过。",
+        "q5": "支持哪些 macOS 版本？", "a5": "macOS 15（Sequoia）或更新。构建和测试环境是 macOS 15.6 加一台 16 英寸 MacBook Pro（M3 Max）。macOS 26 没有测试过。",
         "q6": "用什么许可证？", "a6": "Spill 以 GPL-3.0 开源，源码在 GitHub 上。",
         "foot.rel": "Releases", "foot.issues": "反馈问题", "foot.lic": "GPL-3.0 许可证",
         "foot.credit": "沿用了 <a href=\"https://github.com/jordanbaird/Ice\" rel=\"noopener\">Ice</a> 和它的分支 <a href=\"https://github.com/thaw-app/Thaw\" rel=\"noopener\">Thaw</a> 挪动图标的做法，两者都是 GPL-3.0。"
@@ -579,11 +579,11 @@ spill render out.png [--panel|--settings] [--page items|general|about] [--light|
       var META = {
         en: {
           title: "Spill · Menu bar items behind the notch, one click away",
-          desc: "Spill is an open-source menu bar app for notched MacBooks. Items that do not fit are laid out under the camera and never drawn. Spill lists them in a small panel and opens each one as if there were no notch. Local only. Pre-release."
+          desc: "Spill is an open-source menu bar app for notched MacBooks. Items that do not fit are laid out under the camera and never drawn. Spill grows a small panel out of the notch with them and opens each one as if there were no notch. Local only."
         },
         zh: {
           title: "Spill · 刘海后面的菜单栏图标，点一下就开",
-          desc: "Spill 是给带刘海 MacBook 用的开源菜单栏应用。放不下的图标被排到摄像头下面，从来没画出来过。Spill 把它们列进一个小面板，点一下，菜单就在原来的位置打开。只在本机运行，预发布版本。"
+          desc: "Spill 是给带刘海 MacBook 用的开源菜单栏应用。放不下的图标被排到摄像头下面，从来没画出来过。Spill 从刘海里长出一个小面板把它们列出来，点一下，菜单就在原来的位置打开。只在本机运行。"
         }
       };
       var EN = {}, ENAttr = {}, lang = "en";

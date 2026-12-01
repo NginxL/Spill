@@ -1,10 +1,10 @@
 # Spill
 
-> Spill is an open-source menu bar app for macOS, made for MacBooks with a notch. On the built-in display of a notched MacBook, menu bar items that do not fit are laid out under the camera housing and never drawn. Spill's icon sits in the last slot before the notch; clicking it drops down a small panel that lists only the items that are tucked away, and clicking one opens its menu where it normally would, as if there were no notch. It runs locally: no network, no telemetry, no account. GPL-3.0 licensed. Pre-release (version 0.2.0).
+> Spill is an open-source menu bar app for macOS, made for MacBooks with a notch. On the built-in display of a notched MacBook, menu bar items that do not fit are laid out under the camera housing and never drawn. Spill's icon sits in the first slot right of the notch; clicking it, or the notch, grows a small panel out of the notch that lists only the items that are tucked away. Command-dragging an item onto the notch tucks it, and clicking one opens its menu where it normally would, as if there were no notch. It runs locally: no network, no telemetry, no account. GPL-3.0 licensed. Version 0.2.0. Measured footprint: 29 MB of memory, 0.17% CPU at idle.
 
 ## Key facts
 
-- Platform: macOS 15 (Sequoia) or later. Built and tested on macOS 15.6 with a 14-inch MacBook Pro. macOS 26 is untested.
+- Platform: macOS 15 (Sequoia) or later. Built and tested on macOS 15.6 with a 16-inch MacBook Pro (M3 Max). macOS 26 is untested.
 - License: open source, GPL-3.0.
 - Privacy: local only. No network connections, no telemetry, no account.
 - Also works on any display where the menu bar is full, not only notched ones.
