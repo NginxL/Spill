@@ -175,7 +175,13 @@ public final class ItemDriver {
         let items = Enumerator.items()
         guard let item = items.first(where: { $0.windowID == windowID }) else { return false }
         if item.state == .visible { return true }
-        return await bringIntoView(item, items: items, preferring: before) != nil
+        if await bringIntoView(item, items: items, preferring: before) != nil { return true }
+        // An app that has been idle sometimes ignores a whole round of drags; one more after a pause.
+        try? await Task.sleep(for: .milliseconds(400))
+        let again = Enumerator.items()
+        guard let now = again.first(where: { $0.windowID == windowID }) else { return false }
+        if now.state == .visible { return true }
+        return await bringIntoView(now, items: again, preferring: before) != nil
     }
 
     /// Puts Spill's icon in the last slot before the notch: left of the first visible item that leaves room for it.
@@ -217,6 +223,15 @@ public final class ItemDriver {
             if Geometry.state(frame: i, isOnScreen: Self.isOnScreen(iconWindowID), displays: displays) != .visible { log("icon is not visible"); return false }
         }
         return true
+    }
+
+    /// Whether closing the divider now would take an item that should stay in view with it. Unlike
+    /// `dividerIsSafe` it ignores Spill's own icon: an icon out of view is put back, not a reason to keep
+    /// every tucked item on show.
+    public func dividerWouldHideWantedItems(tucked: Set<CGWindowID> = []) -> Bool {
+        guard let did = divider?.windowID, let f = Self.frame(of: did) else { return true }
+        return Enumerator.items(withLabels: false)
+            .contains { $0.state == .visible && !tucked.contains($0.windowID) && f.maxX > $0.frame.minX + 1 }
     }
 
     private func dividerIsSafeQuietly(iconWindowID: CGWindowID?, tucked: Set<CGWindowID>) -> Bool {

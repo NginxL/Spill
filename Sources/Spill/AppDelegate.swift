@@ -168,6 +168,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ensureDivider()
         divider?.setOpen(true)
         try? await Task.sleep(for: .milliseconds(150))
+        // An icon pushed out of view (an item put back next to the notch shoves it left) is put back first,
+        // otherwise the divider cannot be placed.
+        if !iconIsVisible() { await placeIconIfNeeded() }
         return await ItemDriver.shared.placeDivider(iconWindowID: iconWindowID, tucked: tuckedWindowIDs())
     }
 
@@ -179,9 +182,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Closes the divider (10 000 points wide) and checks that no item the user wants in the menu bar went
     /// with it. If one did, the divider opens again at once and false is returned.
+    /// After a divider placement failed: closes it again when that hides nothing that should stay, so the
+    /// items tucked earlier do not all come out because one move went wrong.
+    private func abandonDivider() async {
+        guard let divider, divider.isOpen else { return }
+        if ItemDriver.shared.dividerWouldHideWantedItems(tucked: tuckedWindowIDs()) {
+            NSLog("Spill: the divider stays open; closing it would hide items that should stay")
+            return
+        }
+        divider.setOpen(false)
+        try? await Task.sleep(for: .milliseconds(300))
+        if !iconIsVisible() { await placeIconIfNeeded() }
+    }
+
     private func closeDividerSafely() async -> Bool {
         guard let divider else { return true }
-        guard ItemDriver.shared.dividerIsSafe(iconWindowID: iconWindowID, tucked: tuckedWindowIDs()) else {
+        if ItemDriver.shared.dividerWouldHideWantedItems(tucked: tuckedWindowIDs()) {
             NSLog("Spill: divider is not at the left edge; leaving it open")
             divider.setOpen(true)
             return false
@@ -192,11 +208,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         divider.setOpen(false)
         try? await Task.sleep(for: .milliseconds(600))
         let now = Set(Enumerator.items(withLabels: false).filter { $0.state == .visible }.map(\.windowID))
-        if expected.contains(where: { !now.contains($0) }) || !iconIsVisible() {
+        if expected.contains(where: { !now.contains($0) }) {
             NSLog("Spill: closing the divider hid items that should stay; opening it again")
             divider.setOpen(true)
             return false
         }
+        if !iconIsVisible() { await placeIconIfNeeded() }
         return true
     }
 
@@ -209,6 +226,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard await prepareDivider() else {
             NSLog("Spill: could not place the divider; items stay where they are")
             lastRestoreFailure = Date()
+            await abandonDivider()
             return
         }
         for entry in toTuck { _ = await ItemDriver.shared.tuck(windowID: entry.id) }
@@ -410,12 +428,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             switch placement {
             case .menuBar:
+                let previous = library.store.placement(for: item)
                 library.setStored(.menuBar, for: item)
                 if !item.state.isReachable {
                     let neighbour = library.store.anchor(for: item).flatMap { key in
                         Enumerator.items().first { $0.key == key && $0.state == .visible }
                     }
-                    _ = await ItemDriver.shared.untuck(windowID: item.windowID, before: neighbour?.windowID)
+                    if await ItemDriver.shared.untuck(windowID: item.windowID, before: neighbour?.windowID) {
+                        // Putting it next to the notch can shove Spill's own icon out of view.
+                        if !iconIsVisible() { await placeIconIfNeeded() }
+                    } else {
+                        // It did not move: keep the old choice so the record matches the menu bar.
+                        NSLog("Spill: could not bring %@ back", item.displayName)
+                        if let previous { library.setStored(previous, for: item) }
+                    }
                 }
             case .spill, .hidden:
                 library.setStored(placement, for: item)
@@ -427,6 +453,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard await prepareDivider() else {
                     NSLog("Spill: could not place the divider; %@ stays in the menu bar", item.displayName)
                     library.setStored(.menuBar, for: item)
+                    await abandonDivider()
                     return
                 }
                 let ok = await ItemDriver.shared.tuck(windowID: item.windowID)
