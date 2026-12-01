@@ -84,7 +84,7 @@ public final class ItemDriver {
         let back: Back
         // Meant to be out of the menu bar (tucked or hidden): back behind the divider, wherever it happens to be now
         // (an item can also sit undrawn just right of the notch).
-        if isTucked(item) || (PlacementStore().placement(for: item).map { $0 != .menuBar } ?? false) {
+        if isTucked(item) || Arrangement.keptOut(PlacementStore().placement(for: item), notched: Self.menuBarIsNotched()) {
             back = .tuck
         } else if let dest = Geometry.returnDestination(for: item, in: items) {
             back = .position(dest)
@@ -347,11 +347,13 @@ public final class ItemDriver {
     // MARK: - Geometry helpers
 
     private func menuBarDisplay(items: [MenuBarItem], displays: [DisplayGeometry]) -> DisplayGeometry? {
-        let visible = items.filter { $0.state == .visible }
-        return displays.max { a, b in
-            visible.filter { Geometry.display(for: $0.frame, in: [a]) != nil }.count <
-                visible.filter { Geometry.display(for: $0.frame, in: [b]) != nil }.count
-        }
+        Geometry.menuBarDisplay(items: items, displays: displays)
+    }
+
+    /// Whether the menu bar with the status items is on a display with a notch (the built-in screen of a
+    /// notched MacBook) rather than an external one.
+    public static func menuBarIsNotched() -> Bool {
+        Geometry.menuBarDisplay(items: Enumerator.items(withLabels: false), displays: Enumerator.displays())?.notch != nil
     }
 
     /// Whether a status window is really drawn (not hidden behind the app menus or pushed off screen).

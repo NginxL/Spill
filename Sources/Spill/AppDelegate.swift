@@ -53,7 +53,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Command-drag a menu bar item onto Spill's icon to put it in Spill.
         dragWatcher = DragWatcher(
             dropZones: { [weak self] in
-                guard let self, let f = self.statusItem.button?.window?.frame else { return [] }
+                // On an external display Spill stands aside, so there is nothing to drop onto.
+                guard let self, ItemDriver.menuBarIsNotched(), let f = self.statusItem.button?.window?.frame else { return [] }
                 // The icon with room either side (the neighbours slide aside while an item is dragged), the hint
                 // under it, and the panel if it is open.
                 var zones = [NSRect(x: f.minX - 70, y: f.minY - 12, width: f.width + 100, height: f.height + 24)]
@@ -177,7 +178,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Visible items the user chose to tuck (they belong left of the divider).
     private func tuckedWindowIDs() -> Set<CGWindowID> {
         let stored = library.store.all
-        return Set(Enumerator.items().filter { (stored[$0.key] ?? .menuBar) != .menuBar }.map(\.windowID))
+        let notched = ItemDriver.menuBarIsNotched()
+        return Set(Enumerator.items().filter { Arrangement.keptOut(stored[$0.key], notched: notched) }.map(\.windowID))
     }
 
     /// Closes the divider (10 000 points wide) and checks that no item the user wants in the menu bar went
@@ -204,7 +206,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let stored = library.store.all
         let before = Enumerator.items().filter { $0.state == .visible && !$0.isImmovable }
-        let expected = before.filter { (stored[$0.key] ?? .menuBar) == .menuBar }.map(\.windowID)
+        let notched = ItemDriver.menuBarIsNotched()
+        let expected = before.filter { !Arrangement.keptOut(stored[$0.key], notched: notched) }.map(\.windowID)
         divider.setOpen(false)
         try? await Task.sleep(for: .milliseconds(600))
         let now = Set(Enumerator.items(withLabels: false).filter { $0.state == .visible }.map(\.windowID))
@@ -222,7 +225,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let stored = library.store.all
         guard stored.values.contains(where: { $0 != .menuBar }), AXIsProcessTrusted() else { return }
         library.refresh()
-        let toTuck = library.entries.filter { $0.item.state == .visible && !$0.item.isImmovable && (stored[$0.item.key] ?? .menuBar) != .menuBar }
+        let notched = ItemDriver.menuBarIsNotched()
+        let toTuck = library.entries.filter { $0.item.state == .visible && !$0.item.isImmovable && Arrangement.keptOut(stored[$0.item.key], notched: notched) }
+        guard !toTuck.isEmpty else { return }
         guard await prepareDivider() else {
             NSLog("Spill: could not place the divider; items stay where they are")
             lastRestoreFailure = Date()
@@ -268,6 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if signature == lastSignature { return }
 
         let stored = library.store.all
+        let notched = ItemDriver.menuBarIsNotched()
         // The full read asks every app for its labels (about half a second): off the main thread.
         let items = await Task.detached(priority: .utility) { Enumerator.items(displays: displays) }.value
         // Right after a space or display switch the window list can briefly report nothing on screen; skip that moment.
@@ -275,7 +281,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let divider, !divider.isOpen, let did = divider.windowID, let df = ItemDriver.frame(of: did) {
             // Behind the divider but meant for the menu bar, and in the menu bar last time we looked: an app restarted.
             let strays = items.filter { item in
-                item.frame.maxX <= df.minX + 1 && (stored[item.key] ?? .menuBar) == .menuBar && lastVisibleKeys.contains(item.key)
+                // or set to Spill while the menu bar is on an external display, where Spill stands aside.
+                item.frame.maxX <= df.minX + 1 && !Arrangement.keptOut(stored[item.key], notched: notched)
+                    && (lastVisibleKeys.contains(item.key) || stored[item.key] == .spill)
             }
             for item in strays {
                 NSLog("Spill: %@ came back behind the divider; returning it to the menu bar", item.displayName)
@@ -284,7 +292,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         // Meant to be tucked but in view (its app restarted, or a display change brought it back).
-        let loose = items.contains { $0.state == .visible && !$0.isImmovable && (stored[$0.key] ?? .menuBar) != .menuBar }
+        let loose = items.contains { $0.state == .visible && !$0.isImmovable && Arrangement.keptOut(stored[$0.key], notched: notched) }
         let backedOff = lastRestoreFailure.map { Date().timeIntervalSince($0) < 20 } ?? false
         if loose, !backedOff {
             NSLog("Spill: an item meant to be tucked is in view; tucking it again")
@@ -447,6 +455,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 library.setStored(placement, for: item)
                 // Already out of sight: nothing to move, only the list changes.
                 guard item.state == .visible else { return }
+                // Set to Spill on an external display: remembered, and tucked once the Mac is back on its own screen.
+                guard Arrangement.keptOut(placement, notched: ItemDriver.menuBarIsNotched()) else { return }
                 // Remember who was on its right, so that "Menu bar" puts it back there.
                 let right = Arrangement.ordered(Enumerator.items()).first { $0.state == .visible && $0.frame.minX > item.frame.minX }
                 library.store.setAnchor(right, for: item)

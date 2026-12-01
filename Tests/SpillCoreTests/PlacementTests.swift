@@ -82,4 +82,12 @@ final class PlacementTests: XCTestCase {
         store.set(.menuBar, for: a)
         XCTAssertEqual(PlacementStore(defaults: suite).placement(for: a), .menuBar)
     }
+
+    func testSpillStandsAsideOffTheNotch() {
+        XCTAssertTrue(Arrangement.keptOut(.spill, notched: true))
+        XCTAssertFalse(Arrangement.keptOut(.spill, notched: false), "on an external display Spill items stay in the menu bar")
+        XCTAssertTrue(Arrangement.keptOut(.hidden, notched: false), "hidden stays hidden everywhere")
+        XCTAssertFalse(Arrangement.keptOut(.menuBar, notched: true))
+        XCTAssertFalse(Arrangement.keptOut(nil, notched: true))
+    }
 }

@@ -88,6 +88,17 @@ public enum Arrangement {
         return item.state.isReachable ? .menuBar : .spill
     }
 
+    /// Whether an item with this choice is kept out of the menu bar right now. Spill is for the notch: items set
+    /// to Spill are tucked only while the menu bar is on a notched display; on an external display, where there
+    /// is room, they stay in the menu bar and Spill does nothing. Hidden ones stay out everywhere.
+    public static func keptOut(_ choice: Placement?, notched: Bool) -> Bool {
+        switch choice {
+        case .hidden: return true
+        case .spill: return notched
+        case .menuBar, nil: return false
+        }
+    }
+
     /// The items Spill lists in its panel: out of reach, and not hidden for good.
     public static func panelItems(_ items: [MenuBarItem], stored: [String: Placement]) -> [MenuBarItem] {
         ordered(items).filter { !$0.state.isReachable && effective($0, stored: stored) == .spill }

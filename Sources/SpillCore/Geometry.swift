@@ -27,6 +27,16 @@ public enum Geometry {
         }
     }
 
+    /// The display whose menu bar holds the status items (the one with most of them in view).
+    public static func menuBarDisplay(items: [MenuBarItem], displays: [DisplayGeometry]) -> DisplayGeometry? {
+        let visible = items.filter { $0.state == .visible }
+        guard !visible.isEmpty else { return displays.first }
+        return displays.max { a, b in
+            visible.filter { display(for: $0.frame, in: [a]) != nil }.count <
+                visible.filter { display(for: $0.frame, in: [b]) != nil }.count
+        }
+    }
+
     /// The display whose menu bar row the frame sits in, if any.
     public static func display(for frame: CGRect, in displays: [DisplayGeometry]) -> DisplayGeometry? {
         displays.first { d in

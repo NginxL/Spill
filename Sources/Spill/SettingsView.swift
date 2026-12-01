@@ -79,7 +79,7 @@ struct ItemsPage: View {
             Text("Items").font(.system(size: 22, weight: .semibold)).foregroundStyle(Color.ink)
             Text(Arrangement.summary(library.counts))
                 .font(.system(size: 13)).foregroundStyle(Color.ink).padding(.top, 8)
-            Text("Put the ones you rarely use in Spill. Hide the ones you never want to see.")
+            Text("Put the ones you rarely use in Spill. Hide the ones you never want to see. On an external display Spill stands aside and its items stay in the menu bar.")
                 .font(.system(size: 12)).foregroundStyle(Color.muted).padding(.top, 3)
             if let note = library.note {
                 HStack(spacing: 8) {

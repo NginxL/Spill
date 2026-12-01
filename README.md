@@ -41,6 +41,7 @@ The first public release.
 
 - **The notch opens.** On a notched MacBook the panel grows out of the notch, the way an island would. On a display without a notch it drops from Spill's icon.
 - **Drag in, drag out.** Command-drag any menu bar item onto the notch: it opens to take it and closes again. Drag a tile out of the panel up into the menu bar to put it back.
+- **Stands aside on an external display.** Items set to Spill come back into the menu bar there and are tucked again on the built-in screen.
 - **Three states per item:** Menu bar, Spill (tucked, one click away) or Hidden (tucked and not listed).
 - **Small:** 29 MB of memory and 0.17% CPU at idle on the test machine. See [evals](evals/README.md).
 
@@ -53,7 +54,7 @@ Each menu bar item is in one of three states. Set them on the **Items** page of 
 | State | What happens |
 |-------|--------------|
 | **Menu bar** | The item stays in the menu bar. |
-| **Spill** | The item is tucked away. One click on the notch or on Spill's icon lists it. |
+| **Spill** | On the notched screen the item is tucked away, one click on the notch lists it. On an external display it stays in the menu bar. |
 | **Hidden** | The item is tucked away and not listed in the panel either. |
 
 The panel lists only the items that are tucked away. It never repeats the ones you can already see. The clock and Control Center are locked in the menu bar by macOS, so they always stay there.
@@ -68,7 +69,7 @@ The panel lists only the items that are tucked away. It never repeats the ones y
   <br/><sub>Settings, Items page (sample items). "Menu bar" puts an item back where it was.</sub>
 </p>
 
-It also covers a display without a notch whose menu bar is full, such as an external monitor with a long app menu. There the panel drops from Spill's icon instead ([picture](assets/popover.png)).
+Spill is for the notch. When the Mac works on an external display, where there is room, Spill stands aside: items set to Spill come back into the menu bar, and they are tucked again when you are back on the built-in screen. Hidden items stay hidden everywhere. If that menu bar still overflows, the items it cannot draw are listed in a panel that drops from Spill's icon ([picture](assets/popover.png)).
 
 Spill keeps itself right without being asked. When an app restarts and its item comes back, when a display is connected or the Mac wakes, it checks the menu bar and tucks or returns items as you set them. The check costs a few milliseconds and skips everything when nothing has moved.
 
@@ -99,7 +100,7 @@ You grant both in System Settings, Privacy & Security. When one is missing, the 
 - **Open the panel:** click the notch, click Spill's icon, or press Control-Option-Space.
 - **Open an item:** click it. Spill moves it into the menu bar for as long as its menu or popover is open, then tucks it away again.
 - **Right-click** an item to send it a right click, for apps that keep a second menu there.
-- **Tuck an item:** Command-drag it from the menu bar onto the notch (or onto Spill's icon on another display).
+- **Tuck an item:** Command-drag it from the menu bar onto the notch.
 - **Put an item back:** drag its tile out of the panel up into the menu bar, or set it to Menu bar in Settings.
 - **Close the panel:** press Esc, click the notch again, or click anywhere else.
 - **Settings:** right-click Spill's icon. Items sets each item's state. General has click the notch to open, open at login and the permissions.
