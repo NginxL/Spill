@@ -25,8 +25,8 @@
 </p>
 
 <p align="center">
-  <img src="assets/hero.png" width="760" alt="A MacBook menu bar with the notch in the middle; a black panel has grown out of the notch and lists five tucked-away items" />
-  <br/><sub>Spill's real interface, drawn by <code>spill render --island --demo</code>; the five items are generic samples, the menu bar around it is a mock-up.</sub>
+  <img src="assets/demo.gif" width="760" alt="Clicking the MacBook notch grows a black panel out of it listing five tucked-away items; clicking one opens its menu next to the notch; then an item is Command-dragged onto the notch, which opens, takes it and closes" />
+  <br/><sub>The panel, the drop target and the tiles are Spill's own renders (<code>spill render</code>, generic sample items), animated by <code>scripts/make-demo.py</code>. The menu bar, the pointer, the timing and the item's menu (grey lines) are staged. <a href="assets/demo.mp4">MP4</a></sub>
 </p>
 
 ---

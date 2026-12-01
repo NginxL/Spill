@@ -25,8 +25,8 @@
 </p>
 
 <p align="center">
-  <img src="assets/hero.png" width="760" alt="MacBook 菜单栏中间是刘海，一个黑色面板从刘海里长出来，列着五个被收起的图标" />
-  <br/><sub>面板是 Spill 的真实界面，由 <code>spill render --island --demo</code> 画出；五个图标是通用示例，周围的菜单栏是示意图。</sub>
+  <img src="assets/demo.gif" width="760" alt="点一下 MacBook 刘海，一个黑色面板从里面长出来，列着五个被收起的图标；点其中一个，它的菜单在刘海旁打开；再按住 Command 把一个图标拖到刘海上，刘海张开收下它再合上" />
+  <br/><sub>面板、拖放提示和图标是 Spill 自己渲染的界面（<code>spill render</code>，通用示例图标），由 <code>scripts/make-demo.py</code> 做成动画；菜单栏、指针、节奏和图标的菜单（灰色横线）是示意。<a href="assets/demo.mp4">MP4</a></sub>
 </p>
 
 ---
