@@ -3,8 +3,8 @@
 # Fill in sha256 once the release zip exists: shasum -a 256 Spill-<version>.zip
 # When the version changes, update `version` and `sha256` together.
 cask "spill" do
-  version "0.2.0"
-  sha256 "ea3d748391fc080a86936e29978cbfe0e730474728c39bdf1e7d84f3781cde3b"
+  version "0.2.1"
+  sha256 "e728d449bc5574089c27ddb1470df1f6eaf648e16752fbc43dea3618e4c8a105"
 
   url "https://github.com/realAllenSong/Spill/releases/download/v#{version}/Spill-#{version}.zip"
   name "Spill"
