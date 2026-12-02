@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Back on the notch after starting on an external display.** Spill now closes its divider over items meant to be tucked even when they only happen to be out of sight under the notch or the app menus, and it places the divider right of every one of them. Before, a Spill started on an external display tucked nothing when the Mac went back to the built-in screen.
+
 ## 0.2.0 (2026-11-30)
 
 The first public release.

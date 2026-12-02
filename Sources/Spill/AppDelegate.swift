@@ -227,7 +227,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         library.refresh()
         let notched = ItemDriver.menuBarIsNotched()
         let toTuck = library.entries.filter { $0.item.state == .visible && !$0.item.isImmovable && Arrangement.keptOut(stored[$0.item.key], notched: notched) }
-        guard !toTuck.isEmpty else { return }
+        // Nothing in view to tuck, but the divider is missing or open while items are meant to be tucked (Spill
+        // started on an external display and the Mac is back on the notch): those items only happen to be out
+        // of sight under the notch or the app menus, so the divider still has to close over them.
+        guard !toTuck.isEmpty || dividerOwed(stored: stored, notched: notched, items: library.entries.map(\.item)) else { return }
         guard await prepareDivider() else {
             NSLog("Spill: could not place the divider; items stay where they are")
             lastRestoreFailure = Date()
@@ -237,6 +240,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for entry in toTuck { _ = await ItemDriver.shared.tuck(windowID: entry.id) }
         if await closeDividerSafely() { lastRestoreFailure = nil } else { lastRestoreFailure = Date() }
         library.refresh()
+    }
+
+    /// True when some movable item is meant to be tucked but no closed divider holds it back.
+    private func dividerOwed(stored: [String: Placement], notched: Bool, items: [MenuBarItem]) -> Bool {
+        let tucked = items.filter { !$0.isImmovable && Arrangement.keptOut(stored[$0.key], notched: notched) }
+        guard !tucked.isEmpty else { return false }
+        guard let divider, !divider.isOpen else { return true }
+        return ItemDriver.shared.dividerMissesTuckedItems(tucked: Set(tucked.map(\.windowID)))
     }
 
     // MARK: - Keeping things right
@@ -270,10 +281,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let displays = Enumerator.displays()
         let quick = Enumerator.items(withLabels: false, displays: displays)
         let signature = quick.map { "\($0.windowID):\($0.state.rawValue)" }.sorted().joined(separator: ",")
-        if signature == lastSignature { return }
-
         let stored = library.store.all
         let notched = ItemDriver.menuBarIsNotched()
+        let owed = dividerOwed(stored: stored, notched: notched, items: quick)
+        if signature == lastSignature, !owed { return }
         // The full read asks every app for its labels (about half a second): off the main thread.
         let items = await Task.detached(priority: .utility) { Enumerator.items(displays: displays) }.value
         // Right after a space or display switch the window list can briefly report nothing on screen; skip that moment.
@@ -294,8 +305,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Meant to be tucked but in view (its app restarted, or a display change brought it back).
         let loose = items.contains { $0.state == .visible && !$0.isImmovable && Arrangement.keptOut(stored[$0.key], notched: notched) }
         let backedOff = lastRestoreFailure.map { Date().timeIntervalSince($0) < 20 } ?? false
-        if loose, !backedOff {
-            NSLog("Spill: an item meant to be tucked is in view; tucking it again")
+        if loose || owed, !backedOff {
+            NSLog(loose ? "Spill: an item meant to be tucked is in view; tucking it again"
+                        : "Spill: items are meant to be tucked but the divider is not closed; closing it")
             checking = false
             await restoreTucked()
             checking = true

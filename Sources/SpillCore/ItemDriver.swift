@@ -218,6 +218,10 @@ public final class ItemDriver {
             log("divider (\(Int(f.minX))-\(Int(f.maxX))) is right of \(blocker.displayName) at \(Int(blocker.frame.minX))")
             return false
         }
+        if let loose = Self.tuckedRightOf(f, tucked: tucked) {
+            log("divider (\(Int(f.minX))-\(Int(f.maxX))) is left of \(loose.displayName), which is meant to be tucked")
+            return false
+        }
         if let iconWindowID, let i = Self.frame(of: iconWindowID) {
             if f.maxX > i.minX + 1 { log("divider is right of the icon"); return false }
             if Geometry.state(frame: i, isOnScreen: Self.isOnScreen(iconWindowID), displays: displays) != .visible { log("icon is not visible"); return false }
@@ -232,6 +236,20 @@ public final class ItemDriver {
         guard let did = divider?.windowID, let f = Self.frame(of: did) else { return true }
         return Enumerator.items(withLabels: false)
             .contains { $0.state == .visible && !tucked.contains($0.windowID) && f.maxX > $0.frame.minX + 1 }
+    }
+
+    /// An item meant to be tucked that is out of sight (under the notch or the app menus) but right of the
+    /// divider, so closing the divider would not take it. Items in view are tucked one by one instead.
+    static func tuckedRightOf(_ divider: CGRect, tucked: Set<CGWindowID>) -> MenuBarItem? {
+        Enumerator.items(withLabels: false).first {
+            $0.state != .visible && tucked.contains($0.windowID) && $0.frame.minX > 0 && $0.frame.minX >= divider.maxX - 1
+        }
+    }
+
+    /// Whether a closed divider leaves an item meant to be tucked on its right.
+    public func dividerMissesTuckedItems(tucked: Set<CGWindowID>) -> Bool {
+        guard let did = divider?.windowID, let f = Self.frame(of: did) else { return false }
+        return Self.tuckedRightOf(f, tucked: tucked) != nil
     }
 
     private func dividerIsSafeQuietly(iconWindowID: CGWindowID?, tucked: Set<CGWindowID>) -> Bool {
