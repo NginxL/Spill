@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 (2026-12-02)
 
 - **Simplified Chinese.** The panel, Settings, the drop target and the menu follow the system language, or the language chosen for Spill in System Settings, Language & Region. `SPILL_LANG=en` or `zh` overrides it, for example for `spill render`.
 - **Long one-word names stay on one line** in the panel (GlobalProtect no longer breaks mid-word).
