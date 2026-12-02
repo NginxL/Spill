@@ -11,6 +11,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Spill "$APP/Contents/MacOS/Spill"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp -R Resources/en.lproj Resources/zh-Hans.lproj "$APP/Contents/Resources/"
 # Day to day: an Apple Development certificate (stable designated requirement). SPILL_RELEASE=1 (see
 # scripts/package.sh) uses Developer ID instead. Falls back to ad-hoc when there is neither.
 KIND="Apple Development"

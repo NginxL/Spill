@@ -131,7 +131,8 @@ public enum Arrangement {
     private static let words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"]
 
     /// "Five items are tucked away."
-    public static func panelSentence(count: Int) -> String {
+    public static func panelSentence(count: Int, chinese: Bool = Lang.chinese) -> String {
+        if chinese { return count == 0 ? "没有收起的图标。" : "收起了 \(count) 个图标。" }
         switch count {
         case 0: return "Nothing is tucked away."
         case 1: return "One item is tucked away."
@@ -139,12 +140,18 @@ public enum Arrangement {
         }
     }
 
-    public static func panelHint(count: Int) -> String {
-        count == 0 ? "Everything fits in your menu bar." : "Click one to open it. Drag it up to put it back."
+    public static func panelHint(count: Int, chinese: Bool = Lang.chinese) -> String {
+        if chinese { return count == 0 ? "菜单栏里都放得下。" : "点一个就能打开，往上拖可以放回菜单栏。" }
+        return count == 0 ? "Everything fits in your menu bar." : "Click one to open it. Drag it up to put it back."
     }
 
     /// "You have 12 menu bar items. Eight are in the menu bar, three are in Spill, one is hidden."
-    public static func summary(_ c: Counts) -> String {
+    public static func summary(_ c: Counts, chinese: Bool = Lang.chinese) -> String {
+        if chinese {
+            var parts = ["菜单栏 \(c.menuBar) 个", "Spill \(c.spill) 个"]
+            if c.hidden > 0 { parts.append("隐藏 \(c.hidden) 个") }
+            return "你有 \(c.total) 个菜单栏图标：" + parts.joined(separator: "，") + "。"
+        }
         func n(_ v: Int) -> String { v == 0 ? "none" : (v < words.count ? words[v].lowercased() : String(v)) }
         var parts: [String] = []
         parts.append("\(n(c.menuBar)) in the menu bar")

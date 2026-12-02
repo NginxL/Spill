@@ -12,6 +12,7 @@ struct SettingsActions {
 enum SettingsPage: String, CaseIterable, Identifiable {
     case items = "Items", general = "General", about = "About"
     var id: String { rawValue }
+    var title: String { tr(rawValue) }
 }
 
 /// Sidebar plus plain pages: typography and hairlines, no boxes.
@@ -49,7 +50,7 @@ struct SettingsView: View {
                 Button { page = p } label: {
                     HStack(spacing: 8) {
                         RoundedRectangle(cornerRadius: 1.5).fill(page == p ? Color.seal : .clear).frame(width: 3, height: 16)
-                        Text(p.rawValue).font(.system(size: 13)).foregroundStyle(Color.ink)
+                        Text(p.title).font(.system(size: 13)).foregroundStyle(Color.ink)
                         Spacer()
                     }
                     .padding(.vertical, 6).padding(.trailing, 10)
@@ -76,16 +77,16 @@ struct ItemsPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Items").font(.system(size: 22, weight: .semibold)).foregroundStyle(Color.ink)
+            Text(tr("Items")).font(.system(size: 22, weight: .semibold)).foregroundStyle(Color.ink)
             Text(Arrangement.summary(library.counts))
                 .font(.system(size: 13)).foregroundStyle(Color.ink).padding(.top, 8)
-            Text("Put the ones you rarely use in Spill. Hide the ones you never want to see. On an external display Spill stands aside and its items stay in the menu bar.")
+            Text(tr("Put the ones you rarely use in Spill. Hide the ones you never want to see. On an external display Spill stands aside and its items stay in the menu bar."))
                 .font(.system(size: 12)).foregroundStyle(Color.muted).padding(.top, 3)
             if let note = library.note {
                 HStack(spacing: 8) {
                     Text(note.text).font(.system(size: 12)).foregroundStyle(Color.seal)
                     if note.action != .none {
-                        Button("Allow…") {
+                        Button(tr("Allow…")) {
                             note.action == .accessibility ? actions.allowAccessibility() : actions.allowScreenRecording()
                         }
                         .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.seal).underline()
@@ -93,9 +94,9 @@ struct ItemsPage: View {
                 }
                 .padding(.top, 10)
             }
-            group("In the menu bar", .menuBar, empty: nil)
-            group("In Spill", .spill, empty: "Nothing yet. Choose Spill on an item above to tuck it away.")
-            group("Hidden", .hidden, empty: nil)
+            group(tr("In the menu bar"), .menuBar, empty: nil)
+            group(tr("In Spill"), .spill, empty: tr("Nothing yet. Choose Spill on an item above to tuck it away."))
+            group(tr("Hidden"), .hidden, empty: nil)
         }
     }
 
@@ -104,7 +105,7 @@ struct ItemsPage: View {
         let rows = library.group(placement)
         if !rows.isEmpty || empty != nil {
             VStack(alignment: .leading, spacing: 0) {
-                Text(title.uppercased())
+                Text(Lang.chinese ? title : title.uppercased())
                     .font(.system(size: 11, weight: .medium)).tracking(0.8).foregroundStyle(Color.muted)
                     .padding(.top, 26).padding(.bottom, 8)
                 Hairline()
@@ -130,8 +131,8 @@ struct ItemRow: View {
     private var detail: String {
         switch entry.item.state {
         case .visible: return entry.item.app == entry.item.shortName ? "" : entry.item.app
-        case .behindNotch: return "Behind the notch"
-        case .hidden: return "Out of sight"
+        case .behindNotch: return tr("Behind the notch")
+        case .hidden: return tr("Out of sight")
         }
     }
 
@@ -144,13 +145,13 @@ struct ItemRow: View {
             }
             Spacer(minLength: 12)
             if entry.item.isImmovable {
-                Text("macOS keeps this one in the menu bar").font(.system(size: 12)).foregroundStyle(Color.muted)
+                Text(tr("macOS keeps this one in the menu bar")).font(.system(size: 12)).foregroundStyle(Color.muted)
             } else {
                 if busy { ProgressView().controlSize(.small) }
                 Picker("", selection: Binding(get: { placement }, set: onChange)) {
-                    Text("Menu bar").tag(Placement.menuBar)
-                    Text("Spill").tag(Placement.spill)
-                    Text("Hidden").tag(Placement.hidden)
+                    Text(tr("Menu bar")).tag(Placement.menuBar)
+                    Text(verbatim: "Spill").tag(Placement.spill)
+                    Text(tr("Hidden")).tag(Placement.hidden)
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 240).disabled(busy)
             }
@@ -191,28 +192,28 @@ struct GeneralPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("General").font(.system(size: 22, weight: .semibold)).foregroundStyle(Color.ink)
-            Text("Spill opens from its icon, from the notch, or with ⌃⌥ Space.")
+            Text(tr("General")).font(.system(size: 22, weight: .semibold)).foregroundStyle(Color.ink)
+            Text(tr("Spill opens from its icon, from the notch, or with ⌃⌥ Space."))
                 .font(.system(size: 13)).foregroundStyle(Color.ink).padding(.top, 8).padding(.bottom, 18)
             Hairline()
-            CardRow(title: "Click the notch", detail: "Clicking the camera housing opens Spill.") {
+            CardRow(title: tr("Click the notch"), detail: tr("Clicking the camera housing opens Spill.")) {
                 Toggle("", isOn: $clickNotch).toggleStyle(.switch).labelsHidden()
             }
-            CardRow(title: "Open at login", detail: loginError ?? "Start Spill when you log in.") {
+            CardRow(title: tr("Open at login"), detail: loginError ?? tr("Start Spill when you log in.")) {
                 Toggle("", isOn: Binding(get: { atLogin }, set: setLogin)).toggleStyle(.switch).labelsHidden()
             }
-            CardRow(title: "Accessibility",
-                    detail: library.permissions.accessibility ? "Allowed. Spill can move items and open their menus."
-                                                              : "Needed to move items and open their menus.") {
-                if !library.permissions.accessibility { Button("Open System Settings…", action: actions.allowAccessibility) }
+            CardRow(title: tr("Accessibility"),
+                    detail: library.permissions.accessibility ? tr("Allowed. Spill can move items and open their menus.")
+                                                              : tr("Needed to move items and open their menus.")) {
+                if !library.permissions.accessibility { Button(tr("Open System Settings…"), action: actions.allowAccessibility) }
             }
-            CardRow(title: "Screen Recording",
-                    detail: library.permissions.screenRecording ? "Allowed. Spill shows the real icons."
-                                                                : "Optional. Without it Spill shows app icons instead of the real ones.") {
-                if !library.permissions.screenRecording { Button("Open System Settings…", action: actions.allowScreenRecording) }
+            CardRow(title: tr("Screen Recording"),
+                    detail: library.permissions.screenRecording ? tr("Allowed. Spill shows the real icons.")
+                                                                : tr("Optional. Without it Spill shows app icons instead of the real ones.")) {
+                if !library.permissions.screenRecording { Button(tr("Open System Settings…"), action: actions.allowScreenRecording) }
             }
             if let other = library.otherManagers.first {
-                CardRow(title: "\(other) is running", detail: "Quit it before using Spill. Both move menu bar items, and they fight over positions.") {}
+                CardRow(title: trRunning(other), detail: tr("Quit it before using Spill. Both move menu bar items, and they fight over positions.")) {}
             }
         }
     }
@@ -222,7 +223,7 @@ struct GeneralPage: View {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             loginError = nil
         } catch {
-            loginError = "Could not change this. Move Spill to Applications first."
+            loginError = tr("Could not change this. Move Spill to Applications first.")
         }
         atLogin = SMAppService.mainApp.status == .enabled
     }
@@ -236,18 +237,18 @@ struct AboutPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Image(nsImage: Art.iconImage(canvas: 256)).resizable().frame(width: 96, height: 96)
-            Text("Spill").font(.system(size: 22, weight: .semibold)).foregroundStyle(Color.ink).padding(.top, 14)
-            Text("Version \(version)").font(.system(size: 12)).foregroundStyle(Color.muted).padding(.top, 2)
-            Text("Every menu bar item on a notched Mac, one click away.")
+            Text(verbatim: "Spill").font(.system(size: 22, weight: .semibold)).foregroundStyle(Color.ink).padding(.top, 14)
+            Text(trVersion(version)).font(.system(size: 12)).foregroundStyle(Color.muted).padding(.top, 2)
+            Text(tr("Every menu bar item on a notched Mac, one click away."))
                 .font(.system(size: 13)).foregroundStyle(Color.ink).padding(.top, 14)
-            Text("Spill follows the item-moving approach of Ice and Thaw, both GPL-3.0, and is GPL-3.0 too.")
+            Text(tr("Spill follows the item-moving approach of Ice and Thaw, both GPL-3.0, and is GPL-3.0 too."))
                 .font(.system(size: 12)).foregroundStyle(Color.muted).padding(.top, 4)
             HStack(spacing: 16) {
                 link("GitHub", "https://github.com/realAllenSong/Spill")
-                link("Report an issue", "https://github.com/realAllenSong/Spill/issues")
+                link(tr("Report an issue"), "https://github.com/realAllenSong/Spill/issues")
             }
             .padding(.top, 18)
-            Text("© realAllenSong").font(.system(size: 12)).foregroundStyle(Color.muted).padding(.top, 28)
+            Text(verbatim: "© realAllenSong").font(.system(size: 12)).foregroundStyle(Color.muted).padding(.top, 28)
         }
     }
 

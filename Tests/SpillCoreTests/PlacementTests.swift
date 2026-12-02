@@ -65,11 +65,14 @@ final class PlacementTests: XCTestCase {
         let stored = [items[3].key: Placement.hidden]
         let c = Arrangement.counts(items, stored: stored)
         XCTAssertEqual(c, .init(menuBar: 2, spill: 1, hidden: 1))
-        XCTAssertEqual(Arrangement.summary(c), "You have 4 menu bar items: two in the menu bar, one in Spill and one hidden.")
-        XCTAssertEqual(Arrangement.panelSentence(count: 5), "Five items are tucked away.")
-        XCTAssertEqual(Arrangement.panelSentence(count: 1), "One item is tucked away.")
-        XCTAssertEqual(Arrangement.panelSentence(count: 0), "Nothing is tucked away.")
-        XCTAssertEqual(Arrangement.panelSentence(count: 14), "14 items are tucked away.")
+        XCTAssertEqual(Arrangement.summary(c, chinese: false), "You have 4 menu bar items: two in the menu bar, one in Spill and one hidden.")
+        XCTAssertEqual(Arrangement.panelSentence(count: 5, chinese: false), "Five items are tucked away.")
+        XCTAssertEqual(Arrangement.panelSentence(count: 1, chinese: false), "One item is tucked away.")
+        XCTAssertEqual(Arrangement.panelSentence(count: 0, chinese: false), "Nothing is tucked away.")
+        XCTAssertEqual(Arrangement.panelSentence(count: 14, chinese: false), "14 items are tucked away.")
+        XCTAssertEqual(Arrangement.summary(c, chinese: true), "你有 4 个菜单栏图标：菜单栏 2 个，Spill 1 个，隐藏 1 个。")
+        XCTAssertEqual(Arrangement.panelSentence(count: 5, chinese: true), "收起了 5 个图标。")
+        XCTAssertEqual(Arrangement.panelSentence(count: 0, chinese: true), "没有收起的图标。")
     }
 
     func testStoreRoundTrips() {

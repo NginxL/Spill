@@ -131,7 +131,7 @@ struct MouthView: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color.seal)
                 .scaleEffect(state.swallowed ? 1.2 : 1)
-            Text(state.swallowed ? "In Spill" : "Drop it here")
+            Text(tr(state.swallowed ? "In Spill" : "Drop it here"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(island ? Color.white.opacity(0.85) : Color.ink)
         }

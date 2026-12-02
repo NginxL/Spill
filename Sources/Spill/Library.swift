@@ -125,9 +125,9 @@ final class Library: ObservableObject {
 
     /// At most one line that needs the user, in the order of importance.
     var note: (text: String, action: Note.Action)? {
-        if !permissions.accessibility { return ("Spill needs Accessibility to open these.", .accessibility) }
-        if let other = otherManagers.first { return ("Quit \(other) first: both move items.", .none) }
-        if !permissions.screenRecording { return ("Allow Screen Recording to show the real icons.", .screenRecording) }
+        if !permissions.accessibility { return (tr("Spill needs Accessibility to open these."), .accessibility) }
+        if let other = otherManagers.first { return (trQuitFirst(other), .none) }
+        if !permissions.screenRecording { return (tr("Allow Screen Recording to show the real icons."), .screenRecording) }
         return nil
     }
 

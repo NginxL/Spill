@@ -35,6 +35,8 @@ Spill is a menu bar app for MacBooks with a notch. When the menu bar has more it
 
 Everything stays on your Mac: no network access, no telemetry, no account.
 
+Spill speaks English and Simplified Chinese and follows your system language. To pick one for Spill alone, use System Settings, General, Language & Region, Applications.
+
 ## What's in 0.2.0
 
 The first public release.

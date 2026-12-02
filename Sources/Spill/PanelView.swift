@@ -152,12 +152,15 @@ struct TileView: View {
     var body: some View {
         VStack(spacing: 5) {
             ItemImage(entry: entry, maxWidth: 44, maxHeight: 24).frame(width: 44, height: 28)
+            // A single long word (GlobalProtect) shrinks a little, then loses its middle, instead of breaking mid-word.
+            let oneWord = !entry.item.shortName.contains(" ")
             Text(entry.item.shortName)
                 .font(.system(size: 10))
                 .foregroundStyle(hover ? Color.ink : Color.muted)
                 .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .truncationMode(.tail)
+                .lineLimit(oneWord ? 1 : 2)
+                .minimumScaleFactor(oneWord ? 0.8 : 1)
+                .truncationMode(oneWord ? .middle : .tail)
                 .frame(maxHeight: .infinity, alignment: .top)
         }
         .padding(.top, 6)
@@ -229,7 +232,7 @@ struct PanelView: View {
                 HStack(spacing: 8) {
                     Text(note.text).font(.system(size: 12)).foregroundStyle(Color.seal)
                     if note.action != .none {
-                        Button("Allow…") { fix(note.action) }
+                        Button(tr("Allow…")) { fix(note.action) }
                             .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.seal).underline()
                     }
                 }
@@ -237,9 +240,9 @@ struct PanelView: View {
             if !tucked.isEmpty { grid(tucked) }
             Hairline()
             HStack {
-                QuietButton(title: "Settings…", action: openSettings)
+                QuietButton(title: tr("Settings…"), action: openSettings)
                 Spacer()
-                Text("⌃⌥ Space").font(.system(size: 12)).foregroundStyle(Color.muted)
+                Text(tr("⌃⌥ Space")).font(.system(size: 12)).foregroundStyle(Color.muted)
             }
         }
         .padding(.horizontal, 18)
