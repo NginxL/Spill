@@ -369,7 +369,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func show(on preferred: NSScreen? = nil) {
         // Open at once with what was read last time; the fresh read lands a moment later.
-        if library.entries.isEmpty { library.refresh() } else { library.refreshInBackground() }
+        if library.entries.isEmpty { library.refresh() } else { library.refreshInBackground(retakeChanged: true) }
         let anchor = iconAnchor()
         let screen = preferred ?? anchor.screen
             ?? NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main

@@ -136,14 +136,14 @@ spill render out.png [--panel|--settings|--mouth] [--island] [--light|--dark] [-
 - **Finding items.** Every status item is a window at the status window level. Spill reads the window list and compares each frame with the notch rectangle from `NSScreen`. Names come from each app's Accessibility `AXExtrasMenuBar`.
 - **Tucking.** Items set to Spill or Hidden sit left of an invisible divider, a status item 10 000 pt wide that pushes them off screen. Before and after closing the divider Spill checks that nothing you want visible went with it, and opens it again if something did. Quitting Spill removes the divider, and everything comes back.
 - **Opening a tucked item.** Spill moves it into the visible stretch with a synthetic Command-drag, the mechanism Ice, Thaw and Bartender use, and clicks it, so its menu opens in its normal place. While a menu or popover is open the item stays; once it closes, the item goes back. The pointer is never hidden and ends where you left it.
-- **Pictures.** `CGWindowListCreateImageFromArray` reads a window's own backing store, so it works for windows that are off screen. Each item is captured once and again only when its width changes or after 30 minutes, because macOS shows its "Screen Recording is in use" indicator for a few seconds after every capture.
+- **Pictures.** `CGWindowListCreateImageFromArray` reads a window's own backing store, so it works for windows that are off screen. macOS shows its "Screen Recording is in use" indicator for a few seconds after every capture, so Spill never captures in the background. Each item is captured once, and again when you open the panel and its label (a temperature, say) or width has changed, so the panel shows current values. Pictures stay in memory, one per item, and are never written to disk.
 
 ## What you give up
 
 - **An item has to be in the menu bar to open its menu.** macOS gives menus no other way to open, so a tucked item appears in the menu bar while its menu is open. Spill's own icon may slide under the notch during that time and comes back afterwards.
 - **No room, no move.** If the menu bar is so full that nothing fits right of the notch, Spill presses the item where it is and its menu may open under the notch.
 - **Accessibility is required.** Without it Spill can list items but not move or open them.
-- **The recording indicator.** With Screen Recording allowed, macOS shows its purple indicator for about 10 seconds when Spill takes pictures: at launch, and when an item appears or changes width.
+- **The recording indicator.** With Screen Recording allowed, macOS shows its purple indicator for about 10 seconds when Spill takes pictures: at launch, and when you open the panel after a tucked item changed.
 - **Measured on one machine.** Built and tested on macOS 15.6 with a 16-inch MacBook Pro (M3 Max). macOS 26 is untested. The release build is Apple silicon only.
 - **One manager at a time.** Do not run Spill together with Bartender, Ice, Thaw or Hidden Bar.
 

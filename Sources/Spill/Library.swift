@@ -29,34 +29,44 @@ final class Library: ObservableObject {
     }
 
     private var refreshing = false
+    private var freshWanted = false
 
     /// Reads the menu bar off the main thread (accessibility labels and pictures take about half a second) and
-    /// updates when done, so the panel can open at once with what was read last time.
-    func refreshInBackground() {
-        guard !refreshing else { return }
+    /// updates when done, so the panel can open at once with what was read last time. `retakeChanged` (the
+    /// panel is opening) retakes the pictures of items whose label or width changed since they were taken, so
+    /// a temperature shows its current value; background reads never retake.
+    func refreshInBackground(retakeChanged: Bool = false) {
+        guard !refreshing else {
+            if retakeChanged { freshWanted = true }
+            return
+        }
         refreshing = true
         let displays = Enumerator.displays()
         Task.detached(priority: .userInitiated) {
             let snap = Enumerator.snapshot(displays: displays)
-            let pictures = Self.pictures(for: snap)
+            let pictures = Self.pictures(for: snap, retakeChanged: retakeChanged)
             await MainActor.run {
                 self.apply(snap, pictures)
                 self.refreshing = false
+                if self.freshWanted {
+                    self.freshWanted = false
+                    self.refreshInBackground(retakeChanged: true)
+                }
             }
         }
     }
 
-    /// Pictures already taken, by window and width. Any capture of another app's window turns on macOS's
+    /// Pictures already taken, one per window. Any capture of another app's window turns on macOS's
     /// "Screen Recording is in use" indicator for several seconds, and that indicator takes a slot right of the
-    /// notch, pushing the items there behind it. So each item is captured once, and again only when its width
-    /// changes or the picture is old.
+    /// notch, pushing the items there behind it. So each item is captured once, and again only when its window
+    /// is new (its app restarted), or when the panel opens and its label or width changed.
     nonisolated private static let cache = PictureCache()
     /// When Spill last captured anything; the menu bar jiggles for a few seconds after that.
     nonisolated static var lastCapture: Date? { cache.lastCapture }
 
-    nonisolated private static func pictures(for snap: Snapshot) -> [Entry] {
+    nonisolated private static func pictures(for snap: Snapshot, retakeChanged: Bool = false) -> [Entry] {
         let entries = snap.items.filter { !$0.isIdleIndicator && !$0.isRecordingIndicator }.map { item in
-            if snap.permissions.screenRecording, let image = cache.image(for: item) {
+            if snap.permissions.screenRecording, let image = cache.image(for: item, retakeChanged: retakeChanged) {
                 return Entry(item: item, image: image, isCapture: true)
             }
             return Entry(item: item, image: fallbackImage(for: item), isCapture: false)
@@ -151,17 +161,19 @@ final class Library: ObservableObject {
 
 /// Captured item pictures, shared by the main thread and background reads.
 final class PictureCache: @unchecked Sendable {
-    private struct Shot { var image: NSImage?; var width: Int; var taken: Date }
+    private struct Shot { var image: NSImage?; var look: String }
     private var shots: [CGWindowID: Shot] = [:]
     private let lock = NSLock()
     private(set) var lastCapture: Date?
-    /// Live labels (a temperature, a date) go stale; retake after this long.
-    private let maxAge: TimeInterval = 30 * 60
 
-    func image(for item: MenuBarItem) -> NSImage? {
-        let width = Int(item.frame.width.rounded())
+    /// Each item is captured once, and again when its window is new (its app restarted) or, with
+    /// `retakeChanged`, when its label or width differs from when it was taken. Retaking in the background
+    /// whenever a temperature changed lit macOS's recording indicator every minute or two and shoved the
+    /// items next to the notch about, so that only happens as the panel opens.
+    func image(for item: MenuBarItem, retakeChanged: Bool = false) -> NSImage? {
+        let look = "\(Int(item.frame.width.rounded()))|\(item.displayName)"
         lock.lock()
-        if let shot = shots[item.windowID], shot.width == width, Date().timeIntervalSince(shot.taken) < maxAge {
+        if let shot = shots[item.windowID], !retakeChanged || (shot.look == look && shot.image != nil) {
             lock.unlock()
             return shot.image
         }
@@ -174,8 +186,9 @@ final class PictureCache: @unchecked Sendable {
             image = picture
         }
         lock.lock()
-        // An item that draws nothing yet (an app still starting) is retried next time rather than remembered.
-        if image != nil { shots[item.windowID] = Shot(image: image, width: width, taken: Date()) }
+        // An item that draws nothing (an app still starting, an empty status window) is remembered too, and
+        // tried again only as the panel opens: retrying it on every background read lit the indicator each time.
+        shots[item.windowID] = Shot(image: image, look: look)
         lastCapture = Date()
         lock.unlock()
         return image

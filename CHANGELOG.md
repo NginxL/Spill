@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fewer pictures, a quieter menu bar.** Spill no longer captures in the background. An item is retaken only when you open the panel and its label or width changed, so a temperature still shows its current value. Before, a temperature item made Spill capture every minute or two, which lit the recording indicator each time and could push Spill's icon under the notch.
+
 ## 0.2.2 (2026-12-02)
 
 - **Simplified Chinese.** The panel, Settings, the drop target and the menu follow the system language, or the language chosen for Spill in System Settings, Language & Region. `SPILL_LANG=en` or `zh` overrides it, for example for `spill render`.
