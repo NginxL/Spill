@@ -342,6 +342,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
         let event = NSApp.currentEvent
+        NSLog("Spill: click on the icon")
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             showMenu()
         } else {
@@ -352,13 +353,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func globalClick(_ event: NSEvent) {
         let p = NSEvent.mouseLocation
         if panel.isOpen {
-            if !panel.frame.contains(p) { dismiss() }
+            if !panel.frame.contains(p) { NSLog("Spill: click outside the panel; closing it"); dismiss() }
             return
         }
         guard UserDefaults.standard.object(forKey: "clickNotch") as? Bool ?? true, event.type == .leftMouseDown else { return }
         for screen in NSScreen.screens {
             guard let notch = screen.spillNotch else { continue }
-            if notch.insetBy(dx: -2, dy: -2).contains(p) { show(on: screen); return }
+            if notch.insetBy(dx: -2, dy: -2).contains(p) { NSLog("Spill: click on the notch"); show(on: screen); return }
         }
     }
 
@@ -372,7 +373,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let anchor = iconAnchor()
         let screen = preferred ?? anchor.screen
             ?? NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
-        guard let screen else { return }
+        guard let screen else { NSLog("Spill: no screen to open the panel on"); return }
         // A notched display gets the island that grows out of the notch; any other display gets the popover
         // under Spill's icon (an external monitor whose menu bar overflowed).
         let notch = screen.spillNotch
