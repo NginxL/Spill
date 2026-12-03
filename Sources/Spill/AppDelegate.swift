@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hint = HintWindow()
     private let autosaveName = "SpillItem"
     private var checkTimer: Timer?
+    /// Retakes the tucked items' pictures once a second while the panel is open.
+    private var liveTimer: Timer?
     private var pendingCheck: DispatchWorkItem?
     private var checking = false
     private var lastVisibleKeys: Set<String> = []
@@ -365,7 +367,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func toggle() { panel.isOpen ? dismiss() : show() }
 
-    func dismiss() { panel.hide() }
+    func dismiss() { panel.hide(); stopLive() }
+
+    private func startLive() {
+        liveTimer?.invalidate()
+        liveTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                guard self.panel.isOpen else { self.stopLive(); return }
+                self.library.retakeTucked()
+            }
+        }
+    }
+
+    private func stopLive() {
+        liveTimer?.invalidate()
+        liveTimer = nil
+    }
 
     func show(on preferred: NSScreen? = nil) {
         // Open at once with what was read last time; the fresh read lands a moment later.
@@ -389,6 +407,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                    close: { [weak self] in self?.dismiss() },
                    openSettings: { [weak self] in self?.dismiss(); self?.openSettings() },
                    fix: { [weak self] action in self?.fix(action) })
+        startLive()
     }
 
     // MARK: - Acting on an item

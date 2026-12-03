@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Fewer pictures, a quieter menu bar.** Spill no longer captures in the background. An item is retaken only when you open the panel and its label or width changed, so a temperature still shows its current value. Before, a temperature item made Spill capture every minute or two, which lit the recording indicator each time and could push Spill's icon under the notch.
+- **Fewer pictures, a quieter menu bar.** Spill no longer captures in the background. While the panel is open its items are retaken once a second, so a temperature keeps moving there. Before, a temperature item made Spill capture every minute or two, which lit the recording indicator each time and could push Spill's icon under the notch.
 
 ## 0.2.2 (2026-12-02)
 

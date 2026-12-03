@@ -75,6 +75,32 @@ final class Library: ObservableObject {
         return entries
     }
 
+    private var retaking = false
+
+    /// While the panel is open: takes the tucked items' pictures again (window captures only, no labels, a
+    /// few milliseconds), so a live label such as a temperature keeps moving in the panel.
+    func retakeTucked() {
+        guard !retaking, permissions.screenRecording else { return }
+        let tucked = entries.filter { $0.isCapture && $0.item.state != .visible }.map(\.item)
+        guard !tucked.isEmpty else { return }
+        retaking = true
+        Task.detached(priority: .userInitiated) {
+            var fresh: [CGWindowID: NSImage] = [:]
+            for item in tucked { if let image = Self.cache.retake(item) { fresh[item.windowID] = image } }
+            let images = fresh
+            await MainActor.run {
+                self.retaking = false
+                guard !images.isEmpty else { return }
+                self.entries = self.entries.map { e in
+                    guard let image = images[e.id] else { return e }
+                    var e = e
+                    e.image = image
+                    return e
+                }
+            }
+        }
+    }
+
     private func apply(_ snap: Snapshot, _ pictures: [Entry]) {
         entries = pictures
         stored = store.all
@@ -192,6 +218,20 @@ final class PictureCache: @unchecked Sendable {
         lastCapture = Date()
         lock.unlock()
         return image
+    }
+
+    /// Captures the item again whatever was taken before; nil (and the old picture kept) when it draws nothing.
+    func retake(_ item: MenuBarItem) -> NSImage? {
+        guard let cg = Capture.image(windowID: item.windowID) else { return nil }
+        // Sized from the capture itself: a label that grew or shrank since the last read keeps its proportions.
+        let scale = max(1, CGFloat(cg.height) / max(item.frame.height, 1))
+        let picture = NSImage(cgImage: cg, size: CGSize(width: CGFloat(cg.width) / scale, height: CGFloat(cg.height) / scale))
+        picture.isTemplate = Capture.isMonochrome(cg)
+        lock.lock()
+        shots[item.windowID] = Shot(image: picture, look: "\(Int(item.frame.width.rounded()))|\(item.displayName)")
+        lastCapture = Date()
+        lock.unlock()
+        return picture
     }
 
     func prune(keeping ids: Set<CGWindowID>) {
